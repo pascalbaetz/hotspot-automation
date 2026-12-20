@@ -35,19 +35,15 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
         if (!granted) return
-        // Created every time, so that the channel's name follows the app language. Low importance
-        // would be silent too, but Android then keeps the icon out of the status bar.
+        // Created every time, so that the channel's name follows the app language. Low importance on
+        // purpose: these go to the silent notifications, and Android keeps them out of the status bar.
         manager.createNotificationChannel(
             NotificationChannel(
                 HOTSPOT_CHANNEL,
                 context.getString(R.string.notification_channel_hotspot),
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                setSound(null, null)
-                enableVibration(false)
-            }
+                NotificationManager.IMPORTANCE_LOW
+            )
         )
-        manager.deleteNotificationChannel(LOW_IMPORTANCE_HOTSPOT_CHANNEL)
         val openApp = PendingIntent.getActivity(
             context,
             0,
@@ -66,10 +62,7 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
     }
 
     private companion object {
-        const val HOTSPOT_CHANNEL = "hotspot_switched"
-
-        /** Replaced by [HOTSPOT_CHANNEL], because a channel's importance cannot be changed. */
-        const val LOW_IMPORTANCE_HOTSPOT_CHANNEL = "hotspot"
+        const val HOTSPOT_CHANNEL = "hotspot"
         const val HOTSPOT_NOTIFICATION_ID = 1
     }
 }
