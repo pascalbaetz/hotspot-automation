@@ -30,6 +30,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class HotspotAutomation(
     private val hotspot: HotspotController,
+    private val notifier: Notifier,
     private val deviceRepository: DeviceRepository,
     private val connections: DeviceConnections,
     private val clock: PhoneClock,
@@ -158,6 +159,7 @@ class HotspotAutomation(
         if (hotspot.turnOn()) {
             ownership = watch
             updateOwnership(HotspotOwnership.Owned)
+            notify(Notifier::hotspotTurnedOn)
         } else {
             watch.cancel()
         }
@@ -214,13 +216,18 @@ class HotspotAutomation(
         ownership?.let { watch ->
             if (watch.isActive) {
                 watch.cancel()
-                hotspot.turnOff()
+                if (hotspot.turnOff()) notify(Notifier::hotspotTurnedOff)
             }
         }
         ownership = null
         stopGracePeriod()
         save(null)
         mutableStatus.value = idleStatus()
+    }
+
+    /** Only if the user has not turned notifications off. */
+    private suspend fun notify(send: Notifier.() -> Unit) {
+        if (deviceRepository.notificationsEnabled.first()) notifier.send()
     }
 
     private fun idleStatus() = if (enabled) AutomationStatus.NoSession else AutomationStatus.Paused

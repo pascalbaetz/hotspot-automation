@@ -7,6 +7,7 @@ class FakeDeviceRepository : DeviceRepository {
     override val pairedDevices = MutableStateFlow<PairedDevices>(PairedDevices.PermissionMissing)
     override val triggerDevice = MutableStateFlow<Device?>(null)
     override val automationEnabled = MutableStateFlow(true)
+    override val notificationsEnabled = MutableStateFlow(true)
     override val session = MutableStateFlow<SessionRecord?>(null)
 
     override suspend fun setTriggerDevice(device: Device) {
@@ -15,6 +16,10 @@ class FakeDeviceRepository : DeviceRepository {
 
     override suspend fun setAutomationEnabled(enabled: Boolean) {
         automationEnabled.value = enabled
+    }
+
+    override suspend fun setNotificationsEnabled(enabled: Boolean) {
+        notificationsEnabled.value = enabled
     }
 
     override suspend fun saveSession(session: SessionRecord?) {

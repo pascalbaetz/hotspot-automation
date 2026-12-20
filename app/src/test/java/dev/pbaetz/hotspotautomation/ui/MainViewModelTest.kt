@@ -6,6 +6,7 @@ import dev.pbaetz.hotspotautomation.data.FakeHintRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
 import dev.pbaetz.hotspotautomation.domain.FakeDeviceConnections
 import dev.pbaetz.hotspotautomation.domain.FakeHotspotController
+import dev.pbaetz.hotspotautomation.domain.FakeNotifier
 import dev.pbaetz.hotspotautomation.domain.FakePhoneClock
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
 import dev.pbaetz.hotspotautomation.language.AppLanguage
@@ -113,6 +114,7 @@ class MainViewModelTest {
         hints,
         HotspotAutomation(
             FakeHotspotController(),
+            FakeNotifier(),
             repository,
             FakeDeviceConnections(),
             FakePhoneClock(testScheduler),

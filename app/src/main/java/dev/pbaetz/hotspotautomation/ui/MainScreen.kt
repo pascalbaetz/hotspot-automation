@@ -39,6 +39,7 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     MainScreen(
         uiState = uiState,
         onToggleAutomation = viewModel::setAutomationEnabled,
+        onToggleNotifications = viewModel::setNotificationsEnabled,
         onChooseDevice = viewModel::chooseTriggerDevice,
         onChooseLanguage = viewModel::chooseLanguage,
         onDismissAutoTurnOffHint = viewModel::dismissAutoTurnOffHint,
@@ -51,6 +52,7 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 private fun MainScreen(
     uiState: MainUiState?,
     onToggleAutomation: (Boolean) -> Unit,
+    onToggleNotifications: (Boolean) -> Unit,
     onChooseDevice: (Device) -> Unit,
     onChooseLanguage: (AppLanguage) -> Unit,
     onDismissAutoTurnOffHint: () -> Unit,
@@ -88,6 +90,7 @@ private fun MainScreen(
                     }
                 }
                 AutomationSwitch(enabled = uiState.automationEnabled, onChange = onToggleAutomation)
+                NotificationsSection(enabled = uiState.notificationsEnabled, onChange = onToggleNotifications)
                 LanguageSection(language = uiState.language, onChooseLanguage = onChooseLanguage)
             }
         }
@@ -104,12 +107,14 @@ private fun DevicesPreview() {
             uiState = MainUiState(
                 AutomationStatus.InSession,
                 automationEnabled = true,
+                notificationsEnabled = true,
                 car,
                 PairedDevices.Available(listOf(car, headphones)),
                 AppLanguage.System,
                 showAutoTurnOffHint = true
             ),
             onToggleAutomation = {},
+            onToggleNotifications = {},
             onChooseDevice = {},
             onChooseLanguage = {},
             onDismissAutoTurnOffHint = {}
@@ -125,12 +130,14 @@ private fun PermissionMissingPreview() {
             uiState = MainUiState(
                 AutomationStatus.NoSession,
                 automationEnabled = true,
+                notificationsEnabled = true,
                 null,
                 PairedDevices.PermissionMissing,
                 AppLanguage.German,
                 showAutoTurnOffHint = false
             ),
             onToggleAutomation = {},
+            onToggleNotifications = {},
             onChooseDevice = {},
             onChooseLanguage = {},
             onDismissAutoTurnOffHint = {}
@@ -147,12 +154,14 @@ private fun PausedPreview() {
             uiState = MainUiState(
                 AutomationStatus.Paused,
                 automationEnabled = false,
+                notificationsEnabled = true,
                 car,
                 PairedDevices.Available(listOf(car)),
                 AppLanguage.System,
                 showAutoTurnOffHint = false
             ),
             onToggleAutomation = {},
+            onToggleNotifications = {},
             onChooseDevice = {},
             onChooseLanguage = {},
             onDismissAutoTurnOffHint = {}

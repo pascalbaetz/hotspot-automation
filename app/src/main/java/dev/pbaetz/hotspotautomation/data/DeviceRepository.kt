@@ -21,6 +21,11 @@ interface DeviceRepository {
 
     suspend fun setAutomationEnabled(enabled: Boolean)
 
+    /** Whether the app may show notifications at all. True until the user turns them off. */
+    val notificationsEnabled: Flow<Boolean>
+
+    suspend fun setNotificationsEnabled(enabled: Boolean)
+
     /** The running Session, or null if there is none. */
     val session: Flow<SessionRecord?>
 

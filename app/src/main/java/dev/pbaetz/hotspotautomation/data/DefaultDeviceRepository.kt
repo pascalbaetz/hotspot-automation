@@ -46,6 +46,14 @@ class DefaultDeviceRepository @Inject constructor(
         dataStore.edit { preferences -> preferences[AUTOMATION_ENABLED] = enabled }
     }
 
+    override val notificationsEnabled: Flow<Boolean> = dataStore.data
+        .map { preferences -> preferences[NOTIFICATIONS_ENABLED] ?: true }
+        .distinctUntilChanged()
+
+    override suspend fun setNotificationsEnabled(enabled: Boolean) {
+        dataStore.edit { preferences -> preferences[NOTIFICATIONS_ENABLED] = enabled }
+    }
+
     override val session: Flow<SessionRecord?> = dataStore.data
         .map { preferences ->
             val bootCount = preferences[SESSION_BOOT_COUNT]
@@ -81,6 +89,7 @@ class DefaultDeviceRepository @Inject constructor(
         val TRIGGER_DEVICE_ADDRESS = stringPreferencesKey("trigger_device_address")
         val TRIGGER_DEVICE_NAME = stringPreferencesKey("trigger_device_name")
         val AUTOMATION_ENABLED = booleanPreferencesKey("automation_enabled")
+        val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val SESSION_BOOT_COUNT = intPreferencesKey("session_boot_count")
         val SESSION_TRIGGER_DEVICE_ADDRESS = stringPreferencesKey("session_trigger_device_address")
         val SESSION_OWNERSHIP = stringPreferencesKey("session_ownership")
