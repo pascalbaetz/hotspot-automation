@@ -47,7 +47,7 @@ class HotspotAutomation(
     suspend fun onDeviceConnected(address: String) {
         if (!isTriggerDevice(address)) return
         mutex.withLock {
-            if (status.value == AutomationStatus.InSession) {
+            if (status.value != AutomationStatus.NoSession) {
                 // A reconnect within the Grace Period continues the Session.
                 gracePeriod?.cancel()
                 mutableGracePeriodRunning.value = false
@@ -62,7 +62,7 @@ class HotspotAutomation(
     suspend fun onDeviceDisconnected(address: String) {
         if (!isTriggerDevice(address)) return
         mutex.withLock {
-            if (status.value != AutomationStatus.InSession || gracePeriodRunning.value) return
+            if (status.value == AutomationStatus.NoSession || gracePeriodRunning.value) return
             mutableGracePeriodRunning.value = true
             gracePeriod = scope.launch {
                 delay(GRACE_PERIOD)
@@ -76,6 +76,8 @@ class HotspotAutomation(
         // however soon it follows.
         val watch = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             hotspot.isOn.dropWhile { on -> !on }.first { on -> !on }
+            // Unless the Session has just ended, and with it the ownership.
+            mutableStatus.compareAndSet(AutomationStatus.InSession, AutomationStatus.Released)
         }
         if (hotspot.turnOn()) ownership = watch else watch.cancel()
     }

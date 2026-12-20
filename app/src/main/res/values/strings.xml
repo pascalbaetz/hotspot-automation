@@ -26,4 +26,6 @@
     <string name="auto_turn_off_hint_title">Android may turn the hotspot off</string>
     <string name="auto_turn_off_hint_text">Android turns the hotspot off by itself when no device has been connected to it for a while. The app then leaves the hotspot alone until the next Session. You can disable this in Android\'s hotspot settings.</string>
     <string name="auto_turn_off_hint_dismiss">Got it</string>
+    <string name="status_released">Session running, hotspot released</string>
+    <string name="status_released_explanation">The hotspot was switched by someone else. The app leaves it alone until the next Session.</string>
 </resources>

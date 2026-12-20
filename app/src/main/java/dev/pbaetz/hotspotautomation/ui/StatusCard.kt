@@ -15,11 +15,15 @@ import androidx.compose.ui.unit.dp
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.domain.AutomationStatus
 
-/** Shows whether a Session is running. */
+/** Shows whether a Session is running, and whether the Automation has released the hotspot. */
 @Composable
 fun StatusCard(status: AutomationStatus, modifier: Modifier = Modifier) {
-    val inSession = status == AutomationStatus.InSession
-    val colors = if (inSession) {
+    val (title, explanation) = when (status) {
+        AutomationStatus.NoSession -> R.string.status_no_session to R.string.status_no_session_explanation
+        AutomationStatus.InSession -> R.string.status_in_session to R.string.status_in_session_explanation
+        AutomationStatus.Released -> R.string.status_released to R.string.status_released_explanation
+    }
+    val colors = if (status != AutomationStatus.NoSession) {
         CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -31,13 +35,11 @@ fun StatusCard(status: AutomationStatus, modifier: Modifier = Modifier) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.status_title), style = MaterialTheme.typography.labelLarge)
             Text(
-                text = stringResource(if (inSession) R.string.status_in_session else R.string.status_no_session),
+                text = stringResource(title),
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
-                text = stringResource(
-                    if (inSession) R.string.status_in_session_explanation else R.string.status_no_session_explanation
-                ),
+                text = stringResource(explanation),
                 style = MaterialTheme.typography.bodyMedium
             )
         }

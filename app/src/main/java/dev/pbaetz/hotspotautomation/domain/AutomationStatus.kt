@@ -5,4 +5,7 @@ sealed interface AutomationStatus {
     data object NoSession : AutomationStatus
 
     data object InSession : AutomationStatus
+
+    /** A Session is running, but after a Release the Automation leaves the hotspot alone until the next one. */
+    data object Released : AutomationStatus
 }

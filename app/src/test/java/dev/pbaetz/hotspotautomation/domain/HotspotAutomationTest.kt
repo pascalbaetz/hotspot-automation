@@ -278,6 +278,35 @@ class HotspotAutomationTest {
             assertTrue(hotspot.on)
         }
 
+    @Test
+    fun `turning an Owned Hotspot off from outside shows the Release`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+
+        switchFromOutside(on = false)
+
+        assertEquals(AutomationStatus.Released, automation.status.value)
+    }
+
+    @Test
+    fun `a Session after a Release ends when the Grace Period is over`() = runTest {
+        val automation = automation()
+
+        runSessionWithRelease(automation)
+
+        assertEquals(AutomationStatus.NoSession, automation.status.value)
+    }
+
+    @Test
+    fun `the Session after a Release is shown as running`() = runTest {
+        val automation = automation()
+        runSessionWithRelease(automation)
+
+        automation.onDeviceConnected(CAR.address)
+
+        assertEquals(AutomationStatus.InSession, automation.status.value)
+    }
+
     private fun TestScope.automation() = HotspotAutomation(hotspot, repository, backgroundScope)
 
     /** The Trigger Device connects, disconnects, and stays disconnected for the whole Grace Period. */
