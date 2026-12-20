@@ -4,3 +4,8 @@ naming:
   FunctionNaming:
     # Composable functions that emit UI are capitalised by convention.
     ignoreAnnotated: ['Composable']
+
+style:
+  UnusedPrivateFunction:
+    # compose-rules requires previews to be private, and only Android Studio calls them.
+    ignoreAnnotated: ['Preview']
