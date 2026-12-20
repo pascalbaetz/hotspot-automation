@@ -5,7 +5,6 @@
     <string name="trigger_device_choose">Auslösegerät wählen</string>
     <string name="search">Suchen</string>
     <string name="no_matching_devices">Kein passendes Gerät</string>
-    <string name="cancel">Abbrechen</string>
     <string name="bluetooth_permission_explanation">Um deine gekoppelten Geräte anzuzeigen und zu bemerken, wenn sich das Auslösegerät verbindet, braucht die App die Berechtigung „Geräte in der Nähe“.</string>
     <string name="bluetooth_permission_grant">Berechtigung erteilen</string>
     <string name="bluetooth_permission_denied">Die Berechtigung wurde nicht erteilt. Falls Android nicht mehr danach fragt, kannst du „Geräte in der Nähe“ in den App-Einstellungen unter Berechtigungen erlauben.</string>

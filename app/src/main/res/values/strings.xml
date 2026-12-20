@@ -6,7 +6,6 @@
     <string name="trigger_device_choose">Choose Trigger Device</string>
     <string name="search">Search</string>
     <string name="no_matching_devices">No matching device</string>
-    <string name="cancel">Cancel</string>
     <string name="bluetooth_permission_explanation">To show your paired devices and notice when the Trigger Device connects, the app needs the “Nearby devices” permission.</string>
     <string name="bluetooth_permission_grant">Grant permission</string>
     <string name="bluetooth_permission_denied">The permission was not granted. If Android no longer asks for it, you can allow “Nearby devices” under Permissions in the app settings.</string>
