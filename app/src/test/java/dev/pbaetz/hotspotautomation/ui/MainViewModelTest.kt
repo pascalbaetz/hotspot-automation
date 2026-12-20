@@ -2,6 +2,7 @@ package dev.pbaetz.hotspotautomation.ui
 
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
+import dev.pbaetz.hotspotautomation.data.FakeHintRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
 import dev.pbaetz.hotspotautomation.domain.FakeHotspotController
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
@@ -18,6 +19,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -25,6 +28,7 @@ import org.junit.Test
 class MainViewModelTest {
     private val repository = FakeDeviceRepository()
     private val languageSetting = FakeAppLanguageSetting()
+    private val hints = FakeHintRepository()
 
     @Before
     fun setUp() {
@@ -89,14 +93,30 @@ class MainViewModelTest {
         assertEquals(AppLanguage.German, shownLanguage(viewModel))
     }
 
+    @Test
+    fun `the hint about Android's automatic turn-off is shown at first`() = runTest {
+        assertTrue(autoTurnOffHintShown(viewModel()))
+    }
+
+    @Test
+    fun `a dismissed hint about Android's automatic turn-off does not come back`() = runTest {
+        viewModel().dismissAutoTurnOffHint()
+
+        assertFalse(autoTurnOffHintShown(viewModel()))
+    }
+
     private fun TestScope.viewModel() = MainViewModel(
         repository,
         languageSetting,
+        hints,
         HotspotAutomation(FakeHotspotController(), repository, backgroundScope)
     )
 
     private suspend fun TestScope.shownTriggerDeviceName(): String? =
         viewModel().uiState.filterNotNull().first().triggerDevice?.name
+
+    private suspend fun autoTurnOffHintShown(viewModel: MainViewModel): Boolean =
+        viewModel.uiState.filterNotNull().first().showAutoTurnOffHint
 
     private suspend fun shownLanguage(viewModel: MainViewModel): AppLanguage =
         viewModel.uiState.filterNotNull().first().language

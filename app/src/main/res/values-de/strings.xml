@@ -19,4 +19,9 @@
     <string name="status_in_session_explanation">Der Hotspot geht 30 Sekunden nach dem Trennen des Auslösegeräts aus, wenn die App ihn eingeschaltet hat.</string>
     <string name="status_no_session">Keine Sitzung</string>
     <string name="status_no_session_explanation">Der Hotspot geht an, sobald sich das Auslösegerät verbindet.</string>
+    <string name="auto_turn_off_hint_title">Android schaltet den Hotspot womöglich aus</string>
+    <string name="auto_turn_off_hint_text">Android schaltet den Hotspot von selbst aus, wenn eine Weile kein Gerät mit ihm verbunden ist. Die App lässt den Hotspot dann bis zur nächsten Sitzung in Ruhe. Du kannst das in den Hotspot-Einstellungen von Android abschalten.</string>
+    <string name="auto_turn_off_hint_dismiss">Verstanden</string>
+    <string name="status_released">Sitzung läuft, Hotspot freigegeben</string>
+    <string name="status_released_explanation">Der Hotspot wurde von außen geschaltet. Die App lässt ihn bis zur nächsten Sitzung in Ruhe.</string>
 </resources>

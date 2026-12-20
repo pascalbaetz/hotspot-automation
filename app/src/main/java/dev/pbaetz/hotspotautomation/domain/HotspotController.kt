@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
  * state, never a blind toggle.
  */
 interface HotspotController {
-    /** Whether the hotspot is on. Emits the current state first, then every change. */
+    /** Whether the hotspot is on. Emits the current state first, then every change, also a quick off and on. */
     val isOn: Flow<Boolean>
 
     /**

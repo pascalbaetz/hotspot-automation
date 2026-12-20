@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
+import dev.pbaetz.hotspotautomation.data.HintRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
 import dev.pbaetz.hotspotautomation.domain.AutomationStatus
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
@@ -25,13 +26,16 @@ data class MainUiState(
     val status: AutomationStatus,
     val triggerDevice: Device?,
     val pairedDevices: PairedDevices,
-    val language: AppLanguage
+    val language: AppLanguage,
+    /** Whether to tell the user that Android may turn the hotspot off by itself. */
+    val showAutoTurnOffHint: Boolean
 )
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val deviceRepository: DeviceRepository,
     private val languageSetting: AppLanguageSetting,
+    private val hints: HintRepository,
     automation: HotspotAutomation
 ) : ViewModel() {
     private val refreshCount = MutableStateFlow(0)
@@ -46,12 +50,13 @@ class MainViewModel @Inject constructor(
         automation.status,
         deviceRepository.triggerDevice,
         refreshCount.flatMapLatest { deviceRepository.pairedDevices },
-        language
-    ) { status, triggerDevice, pairedDevices, language ->
+        language,
+        hints.autoTurnOffHintDismissed
+    ) { status, triggerDevice, pairedDevices, language, hintDismissed ->
         // The stored name is outdated if the device has been renamed since it was chosen.
         val current = (pairedDevices as? PairedDevices.Available)?.devices
             ?.find { it.address == triggerDevice?.address }
-        MainUiState(status, current ?: triggerDevice, pairedDevices, language)
+        MainUiState(status, current ?: triggerDevice, pairedDevices, language, showAutoTurnOffHint = !hintDismissed)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /**
@@ -70,6 +75,10 @@ class MainViewModel @Inject constructor(
 
     fun chooseTriggerDevice(device: Device) {
         viewModelScope.launch { deviceRepository.setTriggerDevice(device) }
+    }
+
+    fun dismissAutoTurnOffHint() {
+        viewModelScope.launch { hints.dismissAutoTurnOffHint() }
     }
 
     private companion object {

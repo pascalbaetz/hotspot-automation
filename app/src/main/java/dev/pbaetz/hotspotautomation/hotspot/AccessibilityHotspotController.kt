@@ -9,7 +9,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -27,7 +29,18 @@ class AccessibilityHotspotController @Inject constructor(@param:ApplicationConte
     HotspotController {
     /** Null until the system has reported the state, which it does right after registration. */
     private val state = MutableStateFlow<Boolean?>(null)
-    override val isOn: Flow<Boolean> = state.filterNotNull()
+
+    /**
+     * Every change of [state]. Unlike [state], which only keeps the latest value, it does not lose a
+     * quick off and on to a slow collector, so that the Automation notices a Release.
+     */
+    private val changes = MutableSharedFlow<Boolean>(
+        replay = 1,
+        extraBufferCapacity = CHANGES_BUFFER,
+        // Should the buffer ever fill up, the oldest changes go, so that the latest state is never lost.
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    override val isOn: Flow<Boolean> = changes
 
     private val service = MutableStateFlow<HotspotAccessibilityService?>(null)
 
@@ -37,7 +50,12 @@ class AccessibilityHotspotController @Inject constructor(@param:ApplicationConte
     init {
         val callback = object : TetheringManager.TetheringEventCallback {
             override fun onTetheredInterfacesChanged(interfaces: Set<TetheringInterface>) {
-                state.value = interfaces.any { it.type == TetheringManager.TETHERING_WIFI }
+                val on = interfaces.any { it.type == TetheringManager.TETHERING_WIFI }
+                // Also called when other kinds of tethering change.
+                if (state.value != on) {
+                    state.value = on
+                    changes.tryEmit(on)
+                }
             }
         }
         // Registered for the lifetime of the process, which this singleton shares.
@@ -58,7 +76,7 @@ class AccessibilityHotspotController @Inject constructor(@param:ApplicationConte
     }
 
     private suspend fun switchTo(on: Boolean): Boolean = mutex.withLock {
-        if (isOn.first() == on) return true
+        if (state.filterNotNull().first() == on) return true
         // When a Bluetooth event has just started the process, the system may not have bound the
         // service yet. Without it, nothing can tap the tile.
         val service = withTimeoutOrNull(BIND_TIMEOUT) { service.filterNotNull().first() } ?: return false
@@ -73,5 +91,8 @@ class AccessibilityHotspotController @Inject constructor(@param:ApplicationConte
 
     private companion object {
         val BIND_TIMEOUT = 10.seconds
+
+        /** Far more changes than happen while a collector catches up. */
+        const val CHANGES_BUFFER = 16
     }
 }
