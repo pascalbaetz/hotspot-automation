@@ -24,7 +24,7 @@ class HotspotAutomationTest {
 
         automation.onDeviceConnected(CAR.address)
 
-        assertTrue(hotspot.isOn.value)
+        assertTrue(hotspot.on)
     }
 
     @Test
@@ -33,7 +33,7 @@ class HotspotAutomationTest {
 
         automation.onDeviceConnected(HEADPHONES.address)
 
-        assertFalse(hotspot.isOn.value)
+        assertFalse(hotspot.on)
     }
 
     @Test
@@ -44,7 +44,7 @@ class HotspotAutomationTest {
         automation.onDeviceDisconnected(CAR.address)
         elapse(GRACE_PERIOD - 1.milliseconds)
 
-        assertTrue(hotspot.isOn.value)
+        assertTrue(hotspot.on)
     }
 
     @Test
@@ -53,7 +53,7 @@ class HotspotAutomationTest {
 
         runWholeSession(automation)
 
-        assertFalse(hotspot.isOn.value)
+        assertFalse(hotspot.on)
     }
 
     @Test
@@ -66,28 +66,28 @@ class HotspotAutomationTest {
         automation.onDeviceConnected(CAR.address)
         elapse(GRACE_PERIOD)
 
-        assertTrue(hotspot.isOn.value)
+        assertTrue(hotspot.on)
     }
 
     @Test
     fun `a hotspot that was already on when the Session started stays on when it ends`() = runTest {
-        hotspot.isOn.value = true
+        hotspot.on = true
         val automation = automation()
 
         runWholeSession(automation)
 
-        assertTrue(hotspot.isOn.value)
+        assertTrue(hotspot.on)
     }
 
     @Test
     fun `a hotspot that was already on stays on even if the previous Session turned it on`() = runTest {
         val automation = automation()
         runWholeSession(automation)
-        hotspot.isOn.value = true
+        hotspot.on = true
 
         runWholeSession(automation)
 
-        assertTrue(hotspot.isOn.value)
+        assertTrue(hotspot.on)
     }
 
     @Test
@@ -98,7 +98,7 @@ class HotspotAutomationTest {
         automation.onDeviceDisconnected(HEADPHONES.address)
         elapse(GRACE_PERIOD)
 
-        assertTrue(hotspot.isOn.value)
+        assertTrue(hotspot.on)
     }
 
     @Test
@@ -145,7 +145,7 @@ class HotspotAutomationTest {
 
         automation.onDeviceConnected(CAR.address)
 
-        assertTrue(hotspot.isOn.value)
+        assertTrue(hotspot.on)
     }
 
     @Test
@@ -193,52 +193,73 @@ class HotspotAutomationTest {
     fun `a hotspot turned off and on again by hand stays on when the Session ends`() = runTest {
         val automation = automation()
         automation.onDeviceConnected(CAR.address)
-        switchByHand(on = false)
-        switchByHand(on = true)
+        switchFromOutside(on = false)
+        switchFromOutside(on = true)
 
         automation.onDeviceDisconnected(CAR.address)
         elapse(GRACE_PERIOD)
 
-        assertTrue(hotspot.isOn.value)
+        assertTrue(hotspot.on)
     }
 
     @Test
-    fun `a reconnect within the Grace Period after a turn-off by hand leaves the hotspot off`() = runTest {
+    fun `a reconnect within the Grace Period after a turn-off from outside leaves the hotspot off`() = runTest {
         val automation = automation()
         automation.onDeviceConnected(CAR.address)
-        switchByHand(on = false)
+        switchFromOutside(on = false)
         automation.onDeviceDisconnected(CAR.address)
         advanceTimeBy(GRACE_PERIOD / 2)
 
         automation.onDeviceConnected(CAR.address)
 
-        assertFalse(hotspot.isOn.value)
+        assertFalse(hotspot.on)
     }
 
     @Test
-    fun `the Session after a turn-off by hand turns the hotspot on`() = runTest {
+    fun `a hotspot turned off and on again in quick succession stays on when the Session ends`() = runTest {
         val automation = automation()
         automation.onDeviceConnected(CAR.address)
-        switchByHand(on = false)
+        hotspot.on = false
+        hotspot.on = true
+
         automation.onDeviceDisconnected(CAR.address)
         elapse(GRACE_PERIOD)
 
-        automation.onDeviceConnected(CAR.address)
-
-        assertTrue(hotspot.isOn.value)
+        assertTrue(hotspot.on)
     }
 
     @Test
-    fun `the Session after a turn-off by hand turns the hotspot off when it ends`() = runTest {
+    fun `a hotspot turned off and on again while the app is still turning it on stays on when the Session ends`() =
+        runTest {
+            val automation = automation()
+            hotspot.whileTurningOn = {
+                hotspot.on = false
+                hotspot.on = true
+            }
+
+            runWholeSession(automation)
+
+            assertTrue(hotspot.on)
+        }
+
+    @Test
+    fun `the Session after a turn-off from outside turns the hotspot on`() = runTest {
         val automation = automation()
+        runSessionWithRelease(automation)
+
         automation.onDeviceConnected(CAR.address)
-        switchByHand(on = false)
-        automation.onDeviceDisconnected(CAR.address)
-        elapse(GRACE_PERIOD)
+
+        assertTrue(hotspot.on)
+    }
+
+    @Test
+    fun `the Session after a turn-off from outside turns the hotspot off when it ends`() = runTest {
+        val automation = automation()
+        runSessionWithRelease(automation)
 
         runWholeSession(automation)
 
-        assertFalse(hotspot.isOn.value)
+        assertFalse(hotspot.on)
     }
 
     @Test
@@ -247,14 +268,14 @@ class HotspotAutomationTest {
             val automation = automation()
             automation.onDeviceConnected(CAR.address)
             automation.onDeviceDisconnected(CAR.address)
-            switchByHand(on = false)
-            switchByHand(on = true)
+            switchFromOutside(on = false)
+            switchFromOutside(on = true)
 
             automation.onDeviceConnected(CAR.address)
             automation.onDeviceDisconnected(CAR.address)
             elapse(GRACE_PERIOD)
 
-            assertTrue(hotspot.isOn.value)
+            assertTrue(hotspot.on)
         }
 
     private fun TestScope.automation() = HotspotAutomation(hotspot, repository, backgroundScope)
@@ -266,9 +287,17 @@ class HotspotAutomationTest {
         elapse(GRACE_PERIOD)
     }
 
+    /** Like [runWholeSession], but someone else turns the hotspot off during the Session. */
+    private suspend fun TestScope.runSessionWithRelease(automation: HotspotAutomation) {
+        automation.onDeviceConnected(CAR.address)
+        switchFromOutside(on = false)
+        automation.onDeviceDisconnected(CAR.address)
+        elapse(GRACE_PERIOD)
+    }
+
     /** Someone other than the Automation, such as the user or Android, switches the hotspot. */
-    private fun TestScope.switchByHand(on: Boolean) {
-        hotspot.isOn.value = on
+    private fun TestScope.switchFromOutside(on: Boolean) {
+        hotspot.on = on
         runCurrent()
     }
 

@@ -95,14 +95,14 @@ class MainViewModelTest {
 
     @Test
     fun `the hint about Android's automatic turn-off is shown at first`() = runTest {
-        assertTrue(viewModel().uiState.filterNotNull().first().showAutoTurnOffHint)
+        assertTrue(autoTurnOffHintShown(viewModel()))
     }
 
     @Test
     fun `a dismissed hint about Android's automatic turn-off does not come back`() = runTest {
         viewModel().dismissAutoTurnOffHint()
 
-        assertFalse(viewModel().uiState.filterNotNull().first().showAutoTurnOffHint)
+        assertFalse(autoTurnOffHintShown(viewModel()))
     }
 
     private fun TestScope.viewModel() = MainViewModel(
@@ -114,6 +114,9 @@ class MainViewModelTest {
 
     private suspend fun TestScope.shownTriggerDeviceName(): String? =
         viewModel().uiState.filterNotNull().first().triggerDevice?.name
+
+    private suspend fun autoTurnOffHintShown(viewModel: MainViewModel): Boolean =
+        viewModel.uiState.filterNotNull().first().showAutoTurnOffHint
 
     private suspend fun shownLanguage(viewModel: MainViewModel): AppLanguage =
         viewModel.uiState.filterNotNull().first().language

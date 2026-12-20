@@ -3,11 +3,13 @@ package dev.pbaetz.hotspotautomation.domain
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -34,15 +36,12 @@ class HotspotAutomation(
     /** Handles one event at a time, so that each one sees the state the previous one left. */
     private val mutex = Mutex()
     private var gracePeriod: Job? = null
-    private var ownsHotspot = false
 
-    init {
-        scope.launch {
-            hotspot.isOn.collect { on ->
-                if (!on) mutex.withLock { releaseIfTurnedOff() }
-            }
-        }
-    }
+    /**
+     * Runs while the Automation owns the hotspot, and completes as soon as the hotspot goes off: a
+     * Release, unless the Automation turned it off itself, which it only does after cancelling this.
+     */
+    private var ownership: Job? = null
 
     /** Returns once the event has been handled, including turning the hotspot on. */
     suspend fun onDeviceConnected(address: String) {
@@ -55,7 +54,7 @@ class HotspotAutomation(
                 return
             }
             mutableStatus.value = AutomationStatus.InSession
-            ownsHotspot = !hotspot.isOn.first() && hotspot.turnOn()
+            if (!hotspot.isOn.first()) takeOwnership()
         }
     }
 
@@ -72,19 +71,23 @@ class HotspotAutomation(
         }
     }
 
-    /**
-     * Someone other than the Automation turned the Owned Hotspot off: the user or Android itself.
-     * The Automation only turns it off while holding [mutex] and gives it up at the same time, so
-     * an Owned Hotspot found off here was turned off by someone else.
-     */
-    private suspend fun releaseIfTurnedOff() {
-        // The state may have changed again while waiting for the lock.
-        if (ownsHotspot && !hotspot.isOn.first()) ownsHotspot = false
+    private suspend fun takeOwnership() {
+        // Watches from before the hotspot comes on, so that no turn-off by someone else is missed,
+        // however soon it follows.
+        val watch = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            hotspot.isOn.dropWhile { on -> !on }.first { on -> !on }
+        }
+        if (hotspot.turnOn()) ownership = watch else watch.cancel()
     }
 
     private suspend fun endSession() {
-        if (ownsHotspot) hotspot.turnOff()
-        ownsHotspot = false
+        ownership?.let { watch ->
+            if (watch.isActive) {
+                watch.cancel()
+                hotspot.turnOff()
+            }
+        }
+        ownership = null
         mutableGracePeriodRunning.value = false
         mutableStatus.value = AutomationStatus.NoSession
     }
