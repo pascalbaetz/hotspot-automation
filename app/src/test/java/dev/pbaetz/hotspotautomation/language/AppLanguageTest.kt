@@ -27,9 +27,9 @@ class AppLanguageTest {
     }
 
     @Test
-    fun `each language maps back to itself`() {
-        assertEquals("de", AppLanguage.German.languageTags)
-        assertEquals("en", AppLanguage.English.languageTags)
-        assertEquals("", AppLanguage.System.languageTags)
+    fun `each language is recognised from its own tags`() {
+        for (language in AppLanguage.entries) {
+            assertEquals(language, AppLanguage.fromLanguageTags(language.languageTags))
+        }
     }
 }
