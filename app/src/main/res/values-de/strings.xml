@@ -11,4 +11,6 @@
     <string name="open_app_settings">App-Einstellungen öffnen</string>
     <string name="bluetooth_off">Bluetooth ist aus. Schalte es ein, um deine gekoppelten Geräte zu sehen.</string>
     <string name="no_paired_devices">Keine gekoppelten Geräte. Kopple zuerst ein Gerät in den Bluetooth-Einstellungen von Android.</string>
+    <string name="language_title">Sprache</string>
+    <string name="language_system">System</string>
 </resources>

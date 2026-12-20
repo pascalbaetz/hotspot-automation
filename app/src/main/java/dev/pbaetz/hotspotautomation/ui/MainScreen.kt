@@ -22,6 +22,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.language.AppLanguage
+import dev.pbaetz.hotspotautomation.ui.language.LanguageSection
 import dev.pbaetz.hotspotautomation.ui.theme.HotspotAutomationTheme
 import dev.pbaetz.hotspotautomation.ui.triggerdevice.TriggerDeviceSection
 
@@ -33,12 +35,22 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         viewModel.refresh()
         onPauseOrDispose {}
     }
-    MainScreen(uiState = uiState, onChooseDevice = viewModel::chooseTriggerDevice, modifier = modifier)
+    MainScreen(
+        uiState = uiState,
+        onChooseDevice = viewModel::chooseTriggerDevice,
+        onChooseLanguage = viewModel::chooseLanguage,
+        modifier = modifier
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScreen(uiState: MainUiState?, onChooseDevice: (Device) -> Unit, modifier: Modifier = Modifier) {
+private fun MainScreen(
+    uiState: MainUiState?,
+    onChooseDevice: (Device) -> Unit,
+    onChooseLanguage: (AppLanguage) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }
@@ -66,6 +78,7 @@ private fun MainScreen(uiState: MainUiState?, onChooseDevice: (Device) -> Unit, 
                         Text(stringResource(R.string.no_paired_devices))
                     }
                 }
+                LanguageSection(language = uiState.language, onChooseLanguage = onChooseLanguage)
             }
         }
     }
@@ -78,8 +91,9 @@ private fun DevicesPreview() {
     val headphones = Device("00:00:00:00:00:02", "Headphones")
     HotspotAutomationTheme {
         MainScreen(
-            uiState = MainUiState(car, PairedDevices.Available(listOf(car, headphones))),
-            onChooseDevice = {}
+            uiState = MainUiState(car, PairedDevices.Available(listOf(car, headphones)), AppLanguage.System),
+            onChooseDevice = {},
+            onChooseLanguage = {}
         )
     }
 }
@@ -88,6 +102,10 @@ private fun DevicesPreview() {
 @Composable
 private fun PermissionMissingPreview() {
     HotspotAutomationTheme {
-        MainScreen(uiState = MainUiState(null, PairedDevices.PermissionMissing), onChooseDevice = {})
+        MainScreen(
+            uiState = MainUiState(null, PairedDevices.PermissionMissing, AppLanguage.German),
+            onChooseDevice = {},
+            onChooseLanguage = {}
+        )
     }
 }
