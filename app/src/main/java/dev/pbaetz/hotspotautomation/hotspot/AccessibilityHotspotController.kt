@@ -9,6 +9,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +34,12 @@ class AccessibilityHotspotController @Inject constructor(@param:ApplicationConte
      * Every change of [state]. Unlike [state], which only keeps the latest value, it does not lose a
      * quick off and on to a slow collector, so that the Automation notices a Release.
      */
-    private val changes = MutableSharedFlow<Boolean>(replay = 1, extraBufferCapacity = CHANGES_BUFFER)
+    private val changes = MutableSharedFlow<Boolean>(
+        replay = 1,
+        extraBufferCapacity = CHANGES_BUFFER,
+        // Should the buffer ever fill up, the oldest changes go, so that the latest state is never lost.
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
     override val isOn: Flow<Boolean> = changes
 
     private val service = MutableStateFlow<HotspotAccessibilityService?>(null)
