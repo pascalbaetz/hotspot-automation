@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Converted from notification-off.svg, issue #8. The two clipped groups leave a gap along the slash. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group>
+        <clip-path android:pathData="M3.39,0 H24 V20.61 Z" />
+        <path
+            android:pathData="M4.30,9.95 A11.5,11.5 0,0 1,19.70 9.95 M7.32,13.30 A7,7 0,0 1,16.68 13.30"
+            android:strokeWidth="2.2"
+            android:strokeColor="@android:color/white"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M10.1,18.5 A1.9,1.9 0,1 0,13.9 18.5 A1.9,1.9 0,1 0,10.1 18.5 Z" />
+    </group>
+    <group>
+        <clip-path android:pathData="M0,3.39 V24 H20.61 Z" />
+        <path
+            android:pathData="M4.30,9.95 A11.5,11.5 0,0 1,19.70 9.95 M7.32,13.30 A7,7 0,0 1,16.68 13.30"
+            android:strokeWidth="2.2"
+            android:strokeColor="@android:color/white"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M10.1,18.5 A1.9,1.9 0,1 0,13.9 18.5 A1.9,1.9 0,1 0,10.1 18.5 Z" />
+    </group>
+    <path
+        android:pathData="M3.5,3.5 L20.5,20.5"
+        android:strokeWidth="2.2"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

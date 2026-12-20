@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 data class MainUiState(
     val status: AutomationStatus,
     val automationEnabled: Boolean,
+    val notificationsEnabled: Boolean,
     val triggerDevice: Device?,
     val pairedDevices: PairedDevices,
     val language: AppLanguage,
@@ -48,18 +49,24 @@ class MainViewModel @Inject constructor(
     /** Null until everything has been loaded. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<MainUiState?> = combine(
-        combine(automation.status, deviceRepository.automationEnabled, ::Pair),
+        combine(
+            automation.status,
+            deviceRepository.automationEnabled,
+            deviceRepository.notificationsEnabled,
+            ::Triple
+        ),
         deviceRepository.triggerDevice,
         refreshCount.flatMapLatest { deviceRepository.pairedDevices },
         language,
         hints.autoTurnOffHintDismissed
-    ) { (status, enabled), triggerDevice, pairedDevices, language, hintDismissed ->
+    ) { (status, enabled, notificationsEnabled), triggerDevice, pairedDevices, language, hintDismissed ->
         // The stored name is outdated if the device has been renamed since it was chosen.
         val current = (pairedDevices as? PairedDevices.Available)?.devices
             ?.find { it.address == triggerDevice?.address }
         MainUiState(
             status = status,
             automationEnabled = enabled,
+            notificationsEnabled = notificationsEnabled,
             triggerDevice = current ?: triggerDevice,
             pairedDevices = pairedDevices,
             language = language,
@@ -84,6 +91,10 @@ class MainViewModel @Inject constructor(
     /** Pausing ends a running Session, but leaves the hotspot as it is. */
     fun setAutomationEnabled(enabled: Boolean) {
         viewModelScope.launch { deviceRepository.setAutomationEnabled(enabled) }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { deviceRepository.setNotificationsEnabled(enabled) }
     }
 
     /** Choosing a different Trigger Device ends a running Session, but leaves the hotspot as it is. */

@@ -9,6 +9,7 @@ import dev.pbaetz.hotspotautomation.bluetooth.BluetoothDeviceConnections
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
 import dev.pbaetz.hotspotautomation.hotspot.AccessibilityHotspotController
+import dev.pbaetz.hotspotautomation.notification.AndroidNotifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,9 +27,10 @@ object AutomationModule {
     @Singleton
     fun provideHotspotAutomation(
         hotspot: AccessibilityHotspotController,
+        notifier: AndroidNotifier,
         deviceRepository: DeviceRepository,
         connections: BluetoothDeviceConnections,
         clock: AndroidPhoneClock,
         @ApplicationScope scope: CoroutineScope
-    ): HotspotAutomation = HotspotAutomation(hotspot, deviceRepository, connections, clock, scope)
+    ): HotspotAutomation = HotspotAutomation(hotspot, notifier, deviceRepository, connections, clock, scope)
 }

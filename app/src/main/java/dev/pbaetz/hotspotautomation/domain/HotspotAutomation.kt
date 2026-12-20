@@ -30,6 +30,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class HotspotAutomation(
     private val hotspot: HotspotController,
+    private val notifier: Notifier,
     private val deviceRepository: DeviceRepository,
     private val connections: DeviceConnections,
     private val clock: PhoneClock,
@@ -155,9 +156,13 @@ class HotspotAutomation(
         val watch = watchForRelease(waitForOnFirst = true)
         // Saved only once the hotspot is on. Should the process die in between, the hotspot stays on
         // rather than a hotspot turned on by someone else being turned off.
+        // Known and accepted: turnOn also succeeds if someone else turns the hotspot on while Quick
+        // Settings opens. The Automation then owns a hotspot it did not turn on and notifies about it.
+        // The window is about a second, so telling the two apart in HotspotController is not worth it.
         if (hotspot.turnOn()) {
             ownership = watch
             updateOwnership(HotspotOwnership.Owned)
+            notify(Notifier::hotspotTurnedOn)
         } else {
             watch.cancel()
         }
@@ -214,13 +219,19 @@ class HotspotAutomation(
         ownership?.let { watch ->
             if (watch.isActive) {
                 watch.cancel()
-                hotspot.turnOff()
+                // Like turnOn, it may notify about a turn-off by someone else in the same moment.
+                if (hotspot.turnOff()) notify(Notifier::hotspotTurnedOff)
             }
         }
         ownership = null
         stopGracePeriod()
         save(null)
         mutableStatus.value = idleStatus()
+    }
+
+    /** Only if the user has not turned notifications off. */
+    private suspend fun notify(send: Notifier.() -> Unit) {
+        if (deviceRepository.notificationsEnabled.first()) notifier.send()
     }
 
     private fun idleStatus() = if (enabled) AutomationStatus.NoSession else AutomationStatus.Paused

@@ -32,4 +32,12 @@
     <string name="automation_explanation">Pausing keeps the Trigger Device and leaves the hotspot as it is. Turned back on, the Automation takes effect from the next connection.</string>
     <string name="status_paused">Paused</string>
     <string name="status_paused_explanation">The app leaves the hotspot alone until you turn the Automation back on.</string>
+    <string name="notification_channel_hotspot">Hotspot turned on or off</string>
+    <string name="notification_hotspot_on">Hotspot turned on</string>
+    <string name="notification_hotspot_off">Hotspot turned off</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_explanation">A silent notification tells you when the app has turned the hotspot on or off.</string>
+    <string name="notifications_blocked">Android blocks the app\'s notifications. The Automation still works, but it cannot tell you what it has done.</string>
+    <string name="notifications_allow">Allow notifications</string>
+    <string name="notifications_open_settings">Open notification settings</string>
 </resources>

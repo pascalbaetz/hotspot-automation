@@ -28,4 +28,12 @@
     <string name="automation_explanation">Beim Pausieren bleibt das Auslösegerät erhalten und der Hotspot bleibt, wie er ist. Wieder eingeschaltet, wirkt die Automatik ab der nächsten Verbindung.</string>
     <string name="status_paused">Pausiert</string>
     <string name="status_paused_explanation">Die App lässt den Hotspot in Ruhe, bis du die Automatik wieder einschaltest.</string>
+    <string name="notification_channel_hotspot">Hotspot ein- oder ausgeschaltet</string>
+    <string name="notification_hotspot_on">Hotspot eingeschaltet</string>
+    <string name="notification_hotspot_off">Hotspot ausgeschaltet</string>
+    <string name="notifications_title">Benachrichtigungen</string>
+    <string name="notifications_explanation">Eine lautlose Benachrichtigung sagt dir, wenn die App den Hotspot ein- oder ausgeschaltet hat.</string>
+    <string name="notifications_blocked">Android blockiert die Benachrichtigungen der App. Die Automatik funktioniert trotzdem, kann dir aber nicht sagen, was sie getan hat.</string>
+    <string name="notifications_allow">Benachrichtigungen erlauben</string>
+    <string name="notifications_open_settings">Benachrichtigungseinstellungen öffnen</string>
 </resources>
