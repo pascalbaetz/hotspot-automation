@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 
 data class MainUiState(
     val status: AutomationStatus,
+    val automationEnabled: Boolean,
     val triggerDevice: Device?,
     val pairedDevices: PairedDevices,
     val language: AppLanguage,
@@ -47,16 +48,23 @@ class MainViewModel @Inject constructor(
     /** Null until everything has been loaded. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<MainUiState?> = combine(
-        automation.status,
+        combine(automation.status, deviceRepository.automationEnabled, ::Pair),
         deviceRepository.triggerDevice,
         refreshCount.flatMapLatest { deviceRepository.pairedDevices },
         language,
         hints.autoTurnOffHintDismissed
-    ) { status, triggerDevice, pairedDevices, language, hintDismissed ->
+    ) { (status, enabled), triggerDevice, pairedDevices, language, hintDismissed ->
         // The stored name is outdated if the device has been renamed since it was chosen.
         val current = (pairedDevices as? PairedDevices.Available)?.devices
             ?.find { it.address == triggerDevice?.address }
-        MainUiState(status, current ?: triggerDevice, pairedDevices, language, showAutoTurnOffHint = !hintDismissed)
+        MainUiState(
+            status = status,
+            automationEnabled = enabled,
+            triggerDevice = current ?: triggerDevice,
+            pairedDevices = pairedDevices,
+            language = language,
+            showAutoTurnOffHint = !hintDismissed
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /**
@@ -73,6 +81,12 @@ class MainViewModel @Inject constructor(
         this.language.value = language
     }
 
+    /** Pausing ends a running Session, but leaves the hotspot as it is. */
+    fun setAutomationEnabled(enabled: Boolean) {
+        viewModelScope.launch { deviceRepository.setAutomationEnabled(enabled) }
+    }
+
+    /** Choosing a different Trigger Device ends a running Session, but leaves the hotspot as it is. */
     fun chooseTriggerDevice(device: Device) {
         viewModelScope.launch { deviceRepository.setTriggerDevice(device) }
     }

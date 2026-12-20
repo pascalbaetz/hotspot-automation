@@ -4,7 +4,9 @@ import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
 import dev.pbaetz.hotspotautomation.data.FakeHintRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.domain.FakeDeviceConnections
 import dev.pbaetz.hotspotautomation.domain.FakeHotspotController
+import dev.pbaetz.hotspotautomation.domain.FakePhoneClock
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
 import dev.pbaetz.hotspotautomation.language.AppLanguage
 import dev.pbaetz.hotspotautomation.language.AppLanguageSetting
@@ -109,7 +111,13 @@ class MainViewModelTest {
         repository,
         languageSetting,
         hints,
-        HotspotAutomation(FakeHotspotController(), repository, backgroundScope)
+        HotspotAutomation(
+            FakeHotspotController(),
+            repository,
+            FakeDeviceConnections(),
+            FakePhoneClock(testScheduler),
+            backgroundScope
+        )
     )
 
     private suspend fun TestScope.shownTriggerDeviceName(): String? =

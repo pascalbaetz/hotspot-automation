@@ -2,6 +2,7 @@ package dev.pbaetz.hotspotautomation.data
 
 import kotlinx.coroutines.flow.Flow
 
+/** The paired devices, the Trigger Device, the settings of the Automation and the persisted Session. */
 interface DeviceRepository {
     /**
      * Follows changes while it is collected, except for the Bluetooth permission: Android does not
@@ -14,4 +15,15 @@ interface DeviceRepository {
 
     /** Makes [device] the Trigger Device, replacing the previous one. */
     suspend fun setTriggerDevice(device: Device)
+
+    /** Whether the Automation is enabled rather than paused. True until it is first paused. */
+    val automationEnabled: Flow<Boolean>
+
+    suspend fun setAutomationEnabled(enabled: Boolean)
+
+    /** The running Session, or null if there is none. */
+    val session: Flow<SessionRecord?>
+
+    /** Replaces the persisted Session; null removes it. */
+    suspend fun saveSession(session: SessionRecord?)
 }

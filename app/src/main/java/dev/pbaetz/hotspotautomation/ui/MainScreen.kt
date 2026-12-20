@@ -38,6 +38,7 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     }
     MainScreen(
         uiState = uiState,
+        onToggleAutomation = viewModel::setAutomationEnabled,
         onChooseDevice = viewModel::chooseTriggerDevice,
         onChooseLanguage = viewModel::chooseLanguage,
         onDismissAutoTurnOffHint = viewModel::dismissAutoTurnOffHint,
@@ -49,6 +50,7 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun MainScreen(
     uiState: MainUiState?,
+    onToggleAutomation: (Boolean) -> Unit,
     onChooseDevice: (Device) -> Unit,
     onChooseLanguage: (AppLanguage) -> Unit,
     onDismissAutoTurnOffHint: () -> Unit,
@@ -66,6 +68,8 @@ private fun MainScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // Status and Trigger Device always come first, with only the hint that explains the
+                // status in between. The other settings follow below them.
                 StatusCard(uiState.status)
                 if (uiState.showAutoTurnOffHint) AutoTurnOffHint(onDismiss = onDismissAutoTurnOffHint)
                 val pairedDevices = uiState.pairedDevices
@@ -83,6 +87,7 @@ private fun MainScreen(
                         Text(stringResource(R.string.no_paired_devices))
                     }
                 }
+                AutomationSwitch(enabled = uiState.automationEnabled, onChange = onToggleAutomation)
                 LanguageSection(language = uiState.language, onChooseLanguage = onChooseLanguage)
             }
         }
@@ -98,11 +103,13 @@ private fun DevicesPreview() {
         MainScreen(
             uiState = MainUiState(
                 AutomationStatus.InSession,
+                automationEnabled = true,
                 car,
                 PairedDevices.Available(listOf(car, headphones)),
                 AppLanguage.System,
                 showAutoTurnOffHint = true
             ),
+            onToggleAutomation = {},
             onChooseDevice = {},
             onChooseLanguage = {},
             onDismissAutoTurnOffHint = {}
@@ -117,11 +124,35 @@ private fun PermissionMissingPreview() {
         MainScreen(
             uiState = MainUiState(
                 AutomationStatus.NoSession,
+                automationEnabled = true,
                 null,
                 PairedDevices.PermissionMissing,
                 AppLanguage.German,
                 showAutoTurnOffHint = false
             ),
+            onToggleAutomation = {},
+            onChooseDevice = {},
+            onChooseLanguage = {},
+            onDismissAutoTurnOffHint = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun PausedPreview() {
+    val car = Device("00:00:00:00:00:01", "Car")
+    HotspotAutomationTheme {
+        MainScreen(
+            uiState = MainUiState(
+                AutomationStatus.Paused,
+                automationEnabled = false,
+                car,
+                PairedDevices.Available(listOf(car)),
+                AppLanguage.System,
+                showAutoTurnOffHint = false
+            ),
+            onToggleAutomation = {},
             onChooseDevice = {},
             onChooseLanguage = {},
             onDismissAutoTurnOffHint = {}
