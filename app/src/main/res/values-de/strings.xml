@@ -1,0 +1,14 @@
+<resources>
+    <string name="trigger_device_title">Auslösegerät</string>
+    <string name="trigger_device_none">Keines ausgewählt</string>
+    <string name="trigger_device_explanation">Der Hotspot richtet sich nach der Bluetooth-Verbindung dieses Geräts.</string>
+    <string name="trigger_device_choose">Auslösegerät wählen</string>
+    <string name="search">Suchen</string>
+    <string name="no_matching_devices">Kein passendes Gerät</string>
+    <string name="bluetooth_permission_explanation">Um deine gekoppelten Geräte anzuzeigen und zu bemerken, wenn sich das Auslösegerät verbindet, braucht die App die Berechtigung „Geräte in der Nähe“.</string>
+    <string name="bluetooth_permission_grant">Berechtigung erteilen</string>
+    <string name="bluetooth_permission_denied">Die Berechtigung wurde nicht erteilt. Falls Android nicht mehr danach fragt, kannst du „Geräte in der Nähe“ in den App-Einstellungen unter Berechtigungen erlauben.</string>
+    <string name="open_app_settings">App-Einstellungen öffnen</string>
+    <string name="bluetooth_off">Bluetooth ist aus. Schalte es ein, um deine gekoppelten Geräte zu sehen.</string>
+    <string name="no_paired_devices">Keine gekoppelten Geräte. Kopple zuerst ein Gerät in den Bluetooth-Einstellungen von Android.</string>
+</resources>

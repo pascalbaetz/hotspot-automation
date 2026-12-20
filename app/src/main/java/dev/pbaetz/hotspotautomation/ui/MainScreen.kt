@@ -1,0 +1,93 @@
+package dev.pbaetz.hotspotautomation.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pbaetz.hotspotautomation.R
+import dev.pbaetz.hotspotautomation.data.Device
+import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.ui.theme.HotspotAutomationTheme
+import dev.pbaetz.hotspotautomation.ui.triggerdevice.TriggerDeviceSection
+
+@Composable
+fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Also runs after the permission dialog closes and when the user returns from the settings.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
+    MainScreen(uiState = uiState, onChooseDevice = viewModel::chooseTriggerDevice, modifier = modifier)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainScreen(uiState: MainUiState?, onChooseDevice: (Device) -> Unit, modifier: Modifier = Modifier) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }
+    ) { innerPadding ->
+        if (uiState != null) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(innerPadding)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                val pairedDevices = uiState.pairedDevices
+                TriggerDeviceSection(
+                    triggerDevice = uiState.triggerDevice,
+                    devices = (pairedDevices as? PairedDevices.Available)?.devices.orEmpty(),
+                    onChooseDevice = onChooseDevice
+                )
+                when (pairedDevices) {
+                    PairedDevices.PermissionMissing -> BluetoothPermissionRequest()
+
+                    PairedDevices.BluetoothOff -> Text(stringResource(R.string.bluetooth_off))
+
+                    is PairedDevices.Available -> if (pairedDevices.devices.isEmpty()) {
+                        Text(stringResource(R.string.no_paired_devices))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun DevicesPreview() {
+    val car = Device("00:00:00:00:00:01", "Car")
+    val headphones = Device("00:00:00:00:00:02", "Headphones")
+    HotspotAutomationTheme {
+        MainScreen(
+            uiState = MainUiState(car, PairedDevices.Available(listOf(car, headphones))),
+            onChooseDevice = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun PermissionMissingPreview() {
+    HotspotAutomationTheme {
+        MainScreen(uiState = MainUiState(null, PairedDevices.PermissionMissing), onChooseDevice = {})
+    }
+}
