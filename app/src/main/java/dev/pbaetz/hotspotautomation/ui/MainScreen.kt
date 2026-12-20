@@ -169,7 +169,7 @@ private fun TriggerDeviceCard(triggerDevice: Device?, onClick: (() -> Unit)?, mo
                 )
             }
             if (onClick != null) {
-                Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null)
+                Icon(painterResource(R.drawable.ic_unfold_more), contentDescription = null)
             }
         }
     }
