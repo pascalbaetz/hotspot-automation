@@ -2,11 +2,15 @@ package dev.pbaetz.hotspotautomation.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.pbaetz.hotspotautomation.bluetooth.PairedDevicesSource
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -34,8 +38,52 @@ class DefaultDeviceRepository @Inject constructor(
         }
     }
 
+    override val automationEnabled: Flow<Boolean> = dataStore.data
+        .map { preferences -> preferences[AUTOMATION_ENABLED] ?: true }
+        .distinctUntilChanged()
+
+    override suspend fun setAutomationEnabled(enabled: Boolean) {
+        dataStore.edit { preferences -> preferences[AUTOMATION_ENABLED] = enabled }
+    }
+
+    override val session: Flow<SessionRecord?> = dataStore.data
+        .map { preferences ->
+            val bootCount = preferences[SESSION_BOOT_COUNT]
+            val address = preferences[SESSION_TRIGGER_DEVICE_ADDRESS]
+            val ownership = HotspotOwnership.entries.find { it.name == preferences[SESSION_OWNERSHIP] }
+            if (bootCount == null || address == null || ownership == null) return@map null
+            SessionRecord(
+                bootCount = bootCount,
+                triggerDeviceAddress = address,
+                ownership = ownership,
+                disconnectedAt = preferences[SESSION_DISCONNECTED_AT_MILLIS]?.milliseconds
+            )
+        }
+        .distinctUntilChanged()
+
+    override suspend fun saveSession(session: SessionRecord?) {
+        dataStore.edit { preferences ->
+            preferences.remove(SESSION_DISCONNECTED_AT_MILLIS)
+            if (session == null) {
+                preferences.remove(SESSION_BOOT_COUNT)
+                preferences.remove(SESSION_TRIGGER_DEVICE_ADDRESS)
+                preferences.remove(SESSION_OWNERSHIP)
+            } else {
+                preferences[SESSION_BOOT_COUNT] = session.bootCount
+                preferences[SESSION_TRIGGER_DEVICE_ADDRESS] = session.triggerDeviceAddress
+                preferences[SESSION_OWNERSHIP] = session.ownership.name
+                session.disconnectedAt?.let { preferences[SESSION_DISCONNECTED_AT_MILLIS] = it.inWholeMilliseconds }
+            }
+        }
+    }
+
     private companion object {
         val TRIGGER_DEVICE_ADDRESS = stringPreferencesKey("trigger_device_address")
         val TRIGGER_DEVICE_NAME = stringPreferencesKey("trigger_device_name")
+        val AUTOMATION_ENABLED = booleanPreferencesKey("automation_enabled")
+        val SESSION_BOOT_COUNT = intPreferencesKey("session_boot_count")
+        val SESSION_TRIGGER_DEVICE_ADDRESS = stringPreferencesKey("session_trigger_device_address")
+        val SESSION_OWNERSHIP = stringPreferencesKey("session_ownership")
+        val SESSION_DISCONNECTED_AT_MILLIS = longPreferencesKey("session_disconnected_at_millis")
     }
 }

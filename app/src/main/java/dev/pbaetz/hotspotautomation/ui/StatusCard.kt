@@ -15,15 +15,16 @@ import androidx.compose.ui.unit.dp
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.domain.AutomationStatus
 
-/** Shows whether a Session is running, and whether the Automation has released the hotspot. */
+/** Shows whether the Automation is paused, whether a Session is running, and whether it has released the hotspot. */
 @Composable
 fun StatusCard(status: AutomationStatus, modifier: Modifier = Modifier) {
     val (title, explanation) = when (status) {
         AutomationStatus.NoSession -> R.string.status_no_session to R.string.status_no_session_explanation
         AutomationStatus.InSession -> R.string.status_in_session to R.string.status_in_session_explanation
         AutomationStatus.Released -> R.string.status_released to R.string.status_released_explanation
+        AutomationStatus.Paused -> R.string.status_paused to R.string.status_paused_explanation
     }
-    val colors = if (status != AutomationStatus.NoSession) {
+    val colors = if (status == AutomationStatus.InSession || status == AutomationStatus.Released) {
         CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer

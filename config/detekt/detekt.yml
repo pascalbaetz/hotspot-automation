@@ -5,6 +5,14 @@ naming:
     # Composable functions that emit UI are capitalised by convention.
     ignoreAnnotated: ['Composable']
 
+complexity:
+  TooManyFunctions:
+    # Small private steps make a class easier to read; only its public interface has to stay small.
+    ignorePrivate: true
+  LongParameterList:
+    # Composables take one lambda per event instead of the view model, as compose-rules recommends.
+    ignoreAnnotated: ['Composable']
+
 style:
   UnusedPrivateFunction:
     # compose-rules requires previews to be private, and only Android Studio calls them.

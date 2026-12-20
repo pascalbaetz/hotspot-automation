@@ -1,6 +1,9 @@
 package dev.pbaetz.hotspotautomation.domain
 
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
+import dev.pbaetz.hotspotautomation.data.HotspotOwnership
+import dev.pbaetz.hotspotautomation.data.SessionRecord
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -9,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -17,12 +21,17 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Holds all rules about Sessions, the Grace Period and Owned Hotspots. It learns about Bluetooth
- * connections through [onDeviceConnected] and [onDeviceDisconnected], and runs the Grace Period in
- * [scope], whose clock is its only notion of time.
+ * connections through [onDeviceConnected] and [onDeviceDisconnected], and observes the settings in
+ * [deviceRepository]. It runs in [scope], which lives as long as the app process.
+ *
+ * The Session is persisted, so that a new instance in a restarted process continues it, unless the
+ * phone has restarted in between. Time comes from [clock], so that the Grace Period also counts
+ * while the phone sleeps or the process is gone.
  */
 class HotspotAutomation(
     private val hotspot: HotspotController,
     private val deviceRepository: DeviceRepository,
+    private val clock: PhoneClock,
     private val scope: CoroutineScope
 ) {
     private val mutableStatus = MutableStateFlow<AutomationStatus>(AutomationStatus.NoSession)
@@ -35,6 +44,10 @@ class HotspotAutomation(
 
     /** Handles one event at a time, so that each one sees the state the previous one left. */
     private val mutex = Mutex()
+
+    /** The running Session as it is persisted, or null if there is none. */
+    private var session: SessionRecord? = null
+    private var enabled = true
     private var gracePeriod: Job? = null
 
     /**
@@ -43,45 +56,148 @@ class HotspotAutomation(
      */
     private var ownership: Job? = null
 
+    /** Picks up the Session of a previous process. Every event waits for it. */
+    private val restoration = scope.launch { mutex.withLock { restoreSession() } }
+
+    init {
+        scope.launch {
+            restoration.join()
+            combine(deviceRepository.automationEnabled, deviceRepository.triggerDevice) { enabled, device ->
+                enabled to device?.address
+            }.collect { (enabled, address) -> mutex.withLock { applySettings(enabled, address) } }
+        }
+    }
+
     /** Returns once the event has been handled, including turning the hotspot on. */
     suspend fun onDeviceConnected(address: String) {
-        if (!isTriggerDevice(address)) return
+        restoration.join()
         mutex.withLock {
-            if (status.value != AutomationStatus.NoSession) {
-                // A reconnect within the Grace Period continues the Session.
-                gracePeriod?.cancel()
-                mutableGracePeriodRunning.value = false
-                return
+            val enabled = deviceRepository.automationEnabled.first()
+            if (!enabled || deviceRepository.triggerDevice.first()?.address != address) return
+            val current = session
+            if (current != null) {
+                val disconnectedAt = current.disconnectedAt
+                if (disconnectedAt == null || !gracePeriodOver(disconnectedAt)) {
+                    // A reconnect within the Grace Period continues the Session.
+                    stopGracePeriod()
+                    if (disconnectedAt != null) save(current.copy(disconnectedAt = null))
+                    return
+                }
+                // The phone slept through the end of the Grace Period, so its timer has not fired yet.
+                endSession()
             }
-            mutableStatus.value = AutomationStatus.InSession
-            if (!hotspot.isOn.first()) takeOwnership()
+            startSession(address)
         }
     }
 
     /** Returns once the event has been handled. The Grace Period then runs in the background. */
     suspend fun onDeviceDisconnected(address: String) {
-        if (!isTriggerDevice(address)) return
+        restoration.join()
         mutex.withLock {
-            if (status.value == AutomationStatus.NoSession || gracePeriodRunning.value) return
-            mutableGracePeriodRunning.value = true
-            gracePeriod = scope.launch {
-                delay(GRACE_PERIOD)
-                mutex.withLock { endSession() }
+            val current = session ?: return
+            if (current.triggerDeviceAddress != address || current.disconnectedAt != null) return
+            val now = clock.sinceBoot()
+            save(current.copy(disconnectedAt = now))
+            startGracePeriod(now)
+        }
+    }
+
+    private suspend fun restoreSession() {
+        enabled = deviceRepository.automationEnabled.first()
+        mutableStatus.value = idleStatus()
+        val stored = deviceRepository.session.first() ?: return
+        if (stored.bootCount != clock.bootCount()) {
+            // Restarting the phone ends the Session.
+            deviceRepository.saveSession(null)
+            return
+        }
+        session = stored
+        mutableStatus.value = when (stored.ownership) {
+            HotspotOwnership.Released -> AutomationStatus.Released
+            else -> AutomationStatus.InSession
+        }
+        // Completes at once if the hotspot went off while the process was gone: a Release as well.
+        if (stored.ownership == HotspotOwnership.Owned) ownership = watchForRelease(untilOff = true)
+        stored.disconnectedAt?.let(::startGracePeriod)
+    }
+
+    /** Pausing the Automation or choosing a different Trigger Device ends the Session with a Release. */
+    private suspend fun applySettings(enabled: Boolean, triggerDeviceAddress: String?) {
+        this.enabled = enabled
+        val current = session
+        if (current != null && (!enabled || current.triggerDeviceAddress != triggerDeviceAddress)) {
+            ownership?.cancel()
+            ownership = null
+            endSession()
+        }
+        if (session == null) mutableStatus.value = idleStatus()
+    }
+
+    private suspend fun startSession(address: String) {
+        mutableStatus.value = AutomationStatus.InSession
+        save(SessionRecord(clock.bootCount(), address, HotspotOwnership.NotOwned, disconnectedAt = null))
+        if (!hotspot.isOn.first()) takeOwnership()
+    }
+
+    private suspend fun takeOwnership() {
+        val watch = watchForRelease(untilOff = false)
+        // Saved first, so that a hotspot that comes on just before the process dies is still owned.
+        updateOwnership(HotspotOwnership.Owned)
+        if (hotspot.turnOn()) {
+            ownership = watch
+        } else {
+            watch.cancel()
+            updateOwnership(HotspotOwnership.NotOwned)
+        }
+    }
+
+    /**
+     * Watches from now on, so that no turn-off by someone else is missed, however soon it follows.
+     * Unless [untilOff], it first waits for the hotspot to come on, because the Automation is about
+     * to turn it on.
+     */
+    private fun watchForRelease(untilOff: Boolean): Job {
+        val watch = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            hotspot.isOn.dropWhile { on -> !untilOff && !on }.first { on -> !on }
+        }
+        watch.invokeOnCompletion { cause -> if (cause == null) onRelease(watch) }
+        return watch
+    }
+
+    private fun onRelease(watch: Job) {
+        // Unless the Session has just ended, and with it the ownership.
+        mutableStatus.compareAndSet(AutomationStatus.InSession, AutomationStatus.Released)
+        scope.launch {
+            mutex.withLock {
+                if (ownership === watch) {
+                    ownership = null
+                    updateOwnership(HotspotOwnership.Released)
+                }
             }
         }
     }
 
-    private suspend fun takeOwnership() {
-        // Watches from before the hotspot comes on, so that no turn-off by someone else is missed,
-        // however soon it follows.
-        val watch = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            hotspot.isOn.dropWhile { on -> !on }.first { on -> !on }
-            // Unless the Session has just ended, and with it the ownership.
-            mutableStatus.compareAndSet(AutomationStatus.InSession, AutomationStatus.Released)
+    private fun startGracePeriod(disconnectedAt: Duration) {
+        mutableGracePeriodRunning.value = true
+        gracePeriod = scope.launch {
+            delay(GRACE_PERIOD - (clock.sinceBoot() - disconnectedAt))
+            mutex.withLock {
+                // So that ending the Session does not cancel this very coroutine.
+                gracePeriod = null
+                endSession()
+            }
         }
-        if (hotspot.turnOn()) ownership = watch else watch.cancel()
     }
 
+    private fun stopGracePeriod() {
+        gracePeriod?.cancel()
+        gracePeriod = null
+        mutableGracePeriodRunning.value = false
+    }
+
+    private fun gracePeriodOver(disconnectedAt: Duration) = clock.sinceBoot() - disconnectedAt >= GRACE_PERIOD
+
+    /** Turns an Owned Hotspot off. */
     private suspend fun endSession() {
         ownership?.let { watch ->
             if (watch.isActive) {
@@ -90,11 +206,21 @@ class HotspotAutomation(
             }
         }
         ownership = null
-        mutableGracePeriodRunning.value = false
-        mutableStatus.value = AutomationStatus.NoSession
+        stopGracePeriod()
+        save(null)
+        mutableStatus.value = idleStatus()
     }
 
-    private suspend fun isTriggerDevice(address: String) = deviceRepository.triggerDevice.first()?.address == address
+    private fun idleStatus() = if (enabled) AutomationStatus.NoSession else AutomationStatus.Paused
+
+    private suspend fun updateOwnership(ownership: HotspotOwnership) {
+        session?.let { save(it.copy(ownership = ownership)) }
+    }
+
+    private suspend fun save(session: SessionRecord?) {
+        this.session = session
+        deviceRepository.saveSession(session)
+    }
 
     companion object {
         val GRACE_PERIOD = 30.seconds

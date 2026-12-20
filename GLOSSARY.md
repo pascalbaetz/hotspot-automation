@@ -13,7 +13,7 @@ The rule that ties the hotspot to the Trigger Device's connection. It is either 
 _Avoid_: Service, trigger, job
 
 **Session**:
-The period from the Trigger Device connecting until it has stayed disconnected for the whole Grace Period. Choosing a different Trigger Device or pausing the Automation also ends it.
+The period from the Trigger Device connecting until it has stayed disconnected for the whole Grace Period. Choosing a different Trigger Device, pausing the Automation or restarting the phone also ends it; a restart of the app process does not.
 _Avoid_: Connection, trip
 
 **Grace Period**:

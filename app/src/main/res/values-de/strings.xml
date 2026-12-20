@@ -24,4 +24,8 @@
     <string name="auto_turn_off_hint_dismiss">Verstanden</string>
     <string name="status_released">Sitzung läuft, Hotspot freigegeben</string>
     <string name="status_released_explanation">Der Hotspot wurde von außen geschaltet. Die App lässt ihn bis zur nächsten Sitzung in Ruhe.</string>
+    <string name="automation_title">Automatik</string>
+    <string name="automation_explanation">Beim Pausieren bleibt das Auslösegerät erhalten und der Hotspot bleibt, wie er ist. Wieder eingeschaltet, wirkt die Automatik ab der nächsten Verbindung.</string>
+    <string name="status_paused">Pausiert</string>
+    <string name="status_paused_explanation">Die App lässt den Hotspot in Ruhe, bis du die Automatik wieder einschaltest.</string>
 </resources>

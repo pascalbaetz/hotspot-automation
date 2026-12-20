@@ -4,6 +4,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.pbaetz.hotspotautomation.AndroidPhoneClock
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
 import dev.pbaetz.hotspotautomation.hotspot.AccessibilityHotspotController
@@ -25,6 +26,7 @@ object AutomationModule {
     fun provideHotspotAutomation(
         hotspot: AccessibilityHotspotController,
         deviceRepository: DeviceRepository,
+        clock: AndroidPhoneClock,
         @ApplicationScope scope: CoroutineScope
-    ): HotspotAutomation = HotspotAutomation(hotspot, deviceRepository, scope)
+    ): HotspotAutomation = HotspotAutomation(hotspot, deviceRepository, clock, scope)
 }

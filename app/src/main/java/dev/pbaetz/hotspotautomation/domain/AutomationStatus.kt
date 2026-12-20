@@ -4,6 +4,9 @@ package dev.pbaetz.hotspotautomation.domain
 sealed interface AutomationStatus {
     data object NoSession : AutomationStatus
 
+    /** The Automation is paused, so the Trigger Device connecting does nothing. */
+    data object Paused : AutomationStatus
+
     data object InSession : AutomationStatus
 
     /** A Session is running, but after a Release the Automation leaves the hotspot alone until the next one. */
