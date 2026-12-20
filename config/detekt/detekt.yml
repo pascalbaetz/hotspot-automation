@@ -1,0 +1,6 @@
+# Deviations from detekt's default config. Give a reason for each one.
+
+naming:
+  FunctionNaming:
+    # Composable functions that emit UI are capitalised by convention.
+    ignoreAnnotated: ['Composable']
