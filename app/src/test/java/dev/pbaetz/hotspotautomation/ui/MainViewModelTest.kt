@@ -3,6 +3,8 @@ package dev.pbaetz.hotspotautomation.ui
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.language.AppLanguage
+import dev.pbaetz.hotspotautomation.language.AppLanguageSetting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +22,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModelTest {
     private val repository = FakeDeviceRepository()
+    private val languageSetting = FakeAppLanguageSetting()
 
     @Before
     fun setUp() {
@@ -56,8 +59,43 @@ class MainViewModelTest {
         assertEquals("Car", shownTriggerDeviceName())
     }
 
+    @Test
+    fun `the app language is shown`() = runTest {
+        languageSetting.language = AppLanguage.German
+
+        assertEquals(AppLanguage.German, shownLanguage(MainViewModel(repository, languageSetting)))
+    }
+
+    @Test
+    fun `choosing a language makes it the app language`() = runTest {
+        val viewModel = MainViewModel(repository, languageSetting)
+
+        viewModel.chooseLanguage(AppLanguage.English)
+
+        assertEquals(AppLanguage.English, languageSetting.language)
+        assertEquals(AppLanguage.English, shownLanguage(viewModel))
+    }
+
+    @Test
+    fun `a language changed in Android's settings is shown after a refresh`() = runTest {
+        val viewModel = MainViewModel(repository, languageSetting)
+        shownLanguage(viewModel)
+
+        languageSetting.language = AppLanguage.German
+        viewModel.refresh()
+
+        assertEquals(AppLanguage.German, shownLanguage(viewModel))
+    }
+
     private suspend fun shownTriggerDeviceName(): String? =
-        MainViewModel(repository).uiState.filterNotNull().first().triggerDevice?.name
+        MainViewModel(repository, languageSetting).uiState.filterNotNull().first().triggerDevice?.name
+
+    private suspend fun shownLanguage(viewModel: MainViewModel): AppLanguage =
+        viewModel.uiState.filterNotNull().first().language
+}
+
+private class FakeAppLanguageSetting : AppLanguageSetting {
+    override var language = AppLanguage.System
 }
 
 private class FakeDeviceRepository : DeviceRepository {
