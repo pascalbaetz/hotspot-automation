@@ -40,6 +40,7 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         uiState = uiState,
         onChooseDevice = viewModel::chooseTriggerDevice,
         onChooseLanguage = viewModel::chooseLanguage,
+        onDismissAutoTurnOffHint = viewModel::dismissAutoTurnOffHint,
         modifier = modifier
     )
 }
@@ -50,6 +51,7 @@ private fun MainScreen(
     uiState: MainUiState?,
     onChooseDevice: (Device) -> Unit,
     onChooseLanguage: (AppLanguage) -> Unit,
+    onDismissAutoTurnOffHint: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -65,6 +67,7 @@ private fun MainScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 StatusCard(uiState.status)
+                if (uiState.showAutoTurnOffHint) AutoTurnOffHint(onDismiss = onDismissAutoTurnOffHint)
                 val pairedDevices = uiState.pairedDevices
                 TriggerDeviceSection(
                     triggerDevice = uiState.triggerDevice,
@@ -97,10 +100,12 @@ private fun DevicesPreview() {
                 AutomationStatus.InSession,
                 car,
                 PairedDevices.Available(listOf(car, headphones)),
-                AppLanguage.System
+                AppLanguage.System,
+                showAutoTurnOffHint = true
             ),
             onChooseDevice = {},
-            onChooseLanguage = {}
+            onChooseLanguage = {},
+            onDismissAutoTurnOffHint = {}
         )
     }
 }
@@ -114,10 +119,12 @@ private fun PermissionMissingPreview() {
                 AutomationStatus.NoSession,
                 null,
                 PairedDevices.PermissionMissing,
-                AppLanguage.German
+                AppLanguage.German,
+                showAutoTurnOffHint = false
             ),
             onChooseDevice = {},
-            onChooseLanguage = {}
+            onChooseLanguage = {},
+            onDismissAutoTurnOffHint = {}
         )
     }
 }

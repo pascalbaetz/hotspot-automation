@@ -12,7 +12,9 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.pbaetz.hotspotautomation.data.DefaultDeviceRepository
+import dev.pbaetz.hotspotautomation.data.DefaultHintRepository
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
+import dev.pbaetz.hotspotautomation.data.HintRepository
 import javax.inject.Singleton
 
 @Module
@@ -20,6 +22,9 @@ import javax.inject.Singleton
 interface DataModule {
     @Binds
     fun bindDeviceRepository(repository: DefaultDeviceRepository): DeviceRepository
+
+    @Binds
+    fun bindHintRepository(repository: DefaultHintRepository): HintRepository
 
     companion object {
         @Provides

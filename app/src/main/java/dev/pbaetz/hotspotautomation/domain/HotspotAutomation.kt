@@ -36,6 +36,14 @@ class HotspotAutomation(
     private var gracePeriod: Job? = null
     private var ownsHotspot = false
 
+    init {
+        scope.launch {
+            hotspot.isOn.collect { on ->
+                if (!on) mutex.withLock { releaseIfTurnedOff() }
+            }
+        }
+    }
+
     /** Returns once the event has been handled, including turning the hotspot on. */
     suspend fun onDeviceConnected(address: String) {
         if (!isTriggerDevice(address)) return
@@ -62,6 +70,16 @@ class HotspotAutomation(
                 mutex.withLock { endSession() }
             }
         }
+    }
+
+    /**
+     * Someone other than the Automation turned the Owned Hotspot off: the user or Android itself.
+     * The Automation only turns it off while holding [mutex] and gives it up at the same time, so
+     * an Owned Hotspot found off here was turned off by someone else.
+     */
+    private suspend fun releaseIfTurnedOff() {
+        // The state may have changed again while waiting for the lock.
+        if (ownsHotspot && !hotspot.isOn.first()) ownsHotspot = false
     }
 
     private suspend fun endSession() {
