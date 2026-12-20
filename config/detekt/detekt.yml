@@ -9,3 +9,8 @@ style:
   UnusedPrivateFunction:
     # compose-rules requires previews to be private, and only Android Studio calls them.
     ignoreAnnotated: ['Preview']
+
+coroutines:
+  InjectDispatcher:
+    # Hilt modules are where dispatchers are injected from.
+    excludes: ['**/di/**']

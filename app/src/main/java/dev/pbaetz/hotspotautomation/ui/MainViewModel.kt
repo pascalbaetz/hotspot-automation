@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.domain.AutomationStatus
+import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
 import dev.pbaetz.hotspotautomation.language.AppLanguage
 import dev.pbaetz.hotspotautomation.language.AppLanguageSetting
 import javax.inject.Inject
@@ -19,12 +21,18 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class MainUiState(val triggerDevice: Device?, val pairedDevices: PairedDevices, val language: AppLanguage)
+data class MainUiState(
+    val status: AutomationStatus,
+    val triggerDevice: Device?,
+    val pairedDevices: PairedDevices,
+    val language: AppLanguage
+)
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val deviceRepository: DeviceRepository,
-    private val languageSetting: AppLanguageSetting
+    private val languageSetting: AppLanguageSetting,
+    automation: HotspotAutomation
 ) : ViewModel() {
     private val refreshCount = MutableStateFlow(0)
 
@@ -35,14 +43,15 @@ class MainViewModel @Inject constructor(
     /** Null until everything has been loaded. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<MainUiState?> = combine(
+        automation.status,
         deviceRepository.triggerDevice,
         refreshCount.flatMapLatest { deviceRepository.pairedDevices },
         language
-    ) { triggerDevice, pairedDevices, language ->
+    ) { status, triggerDevice, pairedDevices, language ->
         // The stored name is outdated if the device has been renamed since it was chosen.
         val current = (pairedDevices as? PairedDevices.Available)?.devices
             ?.find { it.address == triggerDevice?.address }
-        MainUiState(current ?: triggerDevice, pairedDevices, language)
+        MainUiState(status, current ?: triggerDevice, pairedDevices, language)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /**

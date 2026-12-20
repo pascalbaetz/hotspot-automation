@@ -13,4 +13,10 @@
     <string name="no_paired_devices">Keine gekoppelten Geräte. Kopple zuerst ein Gerät in den Bluetooth-Einstellungen von Android.</string>
     <string name="language_title">Sprache</string>
     <string name="language_system">System</string>
+    <string name="accessibility_service_description">Schaltet den Hotspot ein und aus, indem es die Schnelleinstellungen öffnet und auf die Hotspot-Kachel tippt, auch wenn das Smartphone gesperrt ist. Es entsperrt das Smartphone nie.</string>
+    <string name="status_title">Status</string>
+    <string name="status_in_session">Sitzung läuft</string>
+    <string name="status_in_session_explanation">Der Hotspot geht 30 Sekunden nach dem Trennen des Auslösegeräts aus, wenn die App ihn eingeschaltet hat.</string>
+    <string name="status_no_session">Keine Sitzung</string>
+    <string name="status_no_session_explanation">Der Hotspot geht an, sobald sich das Auslösegerät verbindet.</string>
 </resources>

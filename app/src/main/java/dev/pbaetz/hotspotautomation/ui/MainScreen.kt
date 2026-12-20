@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.domain.AutomationStatus
 import dev.pbaetz.hotspotautomation.language.AppLanguage
 import dev.pbaetz.hotspotautomation.ui.language.LanguageSection
 import dev.pbaetz.hotspotautomation.ui.theme.HotspotAutomationTheme
@@ -63,6 +64,7 @@ private fun MainScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                StatusCard(uiState.status)
                 val pairedDevices = uiState.pairedDevices
                 TriggerDeviceSection(
                     triggerDevice = uiState.triggerDevice,
@@ -91,7 +93,12 @@ private fun DevicesPreview() {
     val headphones = Device("00:00:00:00:00:02", "Headphones")
     HotspotAutomationTheme {
         MainScreen(
-            uiState = MainUiState(car, PairedDevices.Available(listOf(car, headphones)), AppLanguage.System),
+            uiState = MainUiState(
+                AutomationStatus.InSession,
+                car,
+                PairedDevices.Available(listOf(car, headphones)),
+                AppLanguage.System
+            ),
             onChooseDevice = {},
             onChooseLanguage = {}
         )
@@ -103,7 +110,12 @@ private fun DevicesPreview() {
 private fun PermissionMissingPreview() {
     HotspotAutomationTheme {
         MainScreen(
-            uiState = MainUiState(null, PairedDevices.PermissionMissing, AppLanguage.German),
+            uiState = MainUiState(
+                AutomationStatus.NoSession,
+                null,
+                PairedDevices.PermissionMissing,
+                AppLanguage.German
+            ),
             onChooseDevice = {},
             onChooseLanguage = {}
         )

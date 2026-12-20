@@ -1,0 +1,176 @@
+package dev.pbaetz.hotspotautomation.domain
+
+import dev.pbaetz.hotspotautomation.data.Device
+import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HotspotAutomationTest {
+    private val hotspot = FakeHotspotController()
+    private val repository = FakeDeviceRepository().apply { triggerDevice.value = CAR }
+
+    @Test
+    fun `connecting the Trigger Device turns the hotspot on`() = runTest {
+        val automation = automation()
+
+        automation.onDeviceConnected(CAR.address)
+
+        assertTrue(hotspot.isOn.value)
+    }
+
+    @Test
+    fun `another device connecting leaves the hotspot off`() = runTest {
+        val automation = automation()
+
+        automation.onDeviceConnected(HEADPHONES.address)
+
+        assertFalse(hotspot.isOn.value)
+    }
+
+    @Test
+    fun `the hotspot stays on until the Grace Period is over`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+
+        automation.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(GRACE_PERIOD - 1.milliseconds)
+        runCurrent()
+
+        assertTrue(hotspot.isOn.value)
+    }
+
+    @Test
+    fun `the hotspot turns off when the Grace Period is over`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+
+        automation.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(GRACE_PERIOD)
+        runCurrent()
+
+        assertFalse(hotspot.isOn.value)
+    }
+
+    @Test
+    fun `a reconnect within the Grace Period keeps the hotspot on`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+        automation.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(GRACE_PERIOD - 1.seconds)
+
+        automation.onDeviceConnected(CAR.address)
+        advanceTimeBy(GRACE_PERIOD)
+        runCurrent()
+
+        assertTrue(hotspot.isOn.value)
+    }
+
+    @Test
+    fun `a hotspot that was already on when the Session started stays on when it ends`() = runTest {
+        hotspot.isOn.value = true
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+
+        automation.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(GRACE_PERIOD)
+        runCurrent()
+
+        assertTrue(hotspot.isOn.value)
+    }
+
+    @Test
+    fun `a hotspot that was already on stays on even if the previous Session turned it on`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+        automation.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(GRACE_PERIOD)
+        runCurrent()
+        hotspot.isOn.value = true
+
+        automation.onDeviceConnected(CAR.address)
+        automation.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(GRACE_PERIOD)
+        runCurrent()
+
+        assertTrue(hotspot.isOn.value)
+    }
+
+    @Test
+    fun `another device disconnecting leaves the hotspot on`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+
+        automation.onDeviceDisconnected(HEADPHONES.address)
+        advanceTimeBy(GRACE_PERIOD)
+        runCurrent()
+
+        assertTrue(hotspot.isOn.value)
+    }
+
+    @Test
+    fun `no Session runs before the Trigger Device connects`() = runTest {
+        val automation = automation()
+
+        assertEquals(AutomationStatus.NoSession, automation.status.value)
+    }
+
+    @Test
+    fun `connecting the Trigger Device starts a Session`() = runTest {
+        val automation = automation()
+
+        automation.onDeviceConnected(CAR.address)
+
+        assertEquals(AutomationStatus.InSession, automation.status.value)
+    }
+
+    @Test
+    fun `the Session runs on during the Grace Period`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+
+        automation.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(GRACE_PERIOD - 1.milliseconds)
+        runCurrent()
+
+        assertEquals(AutomationStatus.InSession, automation.status.value)
+    }
+
+    @Test
+    fun `the Session ends when the Grace Period is over`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+
+        automation.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(GRACE_PERIOD)
+        runCurrent()
+
+        assertEquals(AutomationStatus.NoSession, automation.status.value)
+    }
+
+    @Test
+    fun `the Trigger Device reconnecting after a disconnect without a Session turns the hotspot on`() = runTest {
+        val automation = automation()
+        automation.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(GRACE_PERIOD / 2)
+
+        automation.onDeviceConnected(CAR.address)
+
+        assertTrue(hotspot.isOn.value)
+    }
+
+    private fun TestScope.automation() = HotspotAutomation(hotspot, repository, backgroundScope)
+
+    private companion object {
+        val GRACE_PERIOD = 30.seconds
+        val CAR = Device("00:00:00:00:00:01", "Car")
+        val HEADPHONES = Device("00:00:00:00:00:02", "Headphones")
+    }
+}

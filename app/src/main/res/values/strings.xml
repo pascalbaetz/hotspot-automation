@@ -17,4 +17,10 @@
     <!-- Each language is named in itself, so that it can be found in any language -->
     <string name="language_german" translatable="false">Deutsch</string>
     <string name="language_english" translatable="false">English</string>
+    <string name="accessibility_service_description">Turns the hotspot on and off by opening Quick Settings and tapping the hotspot tile, also while the phone is locked. It never unlocks the phone.</string>
+    <string name="status_title">Status</string>
+    <string name="status_in_session">Session running</string>
+    <string name="status_in_session_explanation">The hotspot turns off 30 seconds after the Trigger Device disconnects, if the app turned it on.</string>
+    <string name="status_no_session">No Session</string>
+    <string name="status_no_session_explanation">The hotspot turns on when the Trigger Device connects.</string>
 </resources>
