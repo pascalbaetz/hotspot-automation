@@ -26,6 +26,11 @@ class HotspotAutomation(
     private val mutableStatus = MutableStateFlow<AutomationStatus>(AutomationStatus.NoSession)
     val status: StateFlow<AutomationStatus> = mutableStatus.asStateFlow()
 
+    private val mutableGracePeriodRunning = MutableStateFlow(false)
+
+    /** Whether the Trigger Device has disconnected and the Session ends unless it reconnects. */
+    val gracePeriodRunning: StateFlow<Boolean> = mutableGracePeriodRunning.asStateFlow()
+
     /** Handles one event at a time, so that each one sees the state the previous one left. */
     private val mutex = Mutex()
     private var gracePeriod: Job? = null
@@ -38,6 +43,7 @@ class HotspotAutomation(
             if (status.value == AutomationStatus.InSession) {
                 // A reconnect within the Grace Period continues the Session.
                 gracePeriod?.cancel()
+                mutableGracePeriodRunning.value = false
                 return
             }
             mutableStatus.value = AutomationStatus.InSession
@@ -49,7 +55,8 @@ class HotspotAutomation(
     suspend fun onDeviceDisconnected(address: String) {
         if (!isTriggerDevice(address)) return
         mutex.withLock {
-            if (status.value != AutomationStatus.InSession || gracePeriod?.isActive == true) return
+            if (status.value != AutomationStatus.InSession || gracePeriodRunning.value) return
+            mutableGracePeriodRunning.value = true
             gracePeriod = scope.launch {
                 delay(GRACE_PERIOD)
                 mutex.withLock { endSession() }
@@ -60,6 +67,7 @@ class HotspotAutomation(
     private suspend fun endSession() {
         if (ownsHotspot) hotspot.turnOff()
         ownsHotspot = false
+        mutableGracePeriodRunning.value = false
         mutableStatus.value = AutomationStatus.NoSession
     }
 

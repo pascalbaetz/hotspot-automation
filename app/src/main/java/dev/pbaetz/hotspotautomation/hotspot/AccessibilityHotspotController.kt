@@ -7,6 +7,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pbaetz.hotspotautomation.domain.HotspotController
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Reads the hotspot state from the system's tethering callback, and switches the hotspot through
@@ -57,10 +59,19 @@ class AccessibilityHotspotController @Inject constructor(@param:ApplicationConte
 
     private suspend fun switchTo(on: Boolean): Boolean = mutex.withLock {
         if (isOn.first() == on) return true
-        // Without the enabled accessibility service, there is nothing that could tap the tile.
-        val service = service.value ?: return false
+        // When a Bluetooth event has just started the process, the system may not have bound the
+        // service yet. Without it, nothing can tap the tile.
+        val service = withTimeoutOrNull(BIND_TIMEOUT) { service.filterNotNull().first() } ?: return false
         withContext(Dispatchers.Main) {
-            service.tapHotspotTile(awaitResult = { state.first { it == on } })
+            service.tapHotspotTile(
+                // The hotspot may have changed while Quick Settings opened. A tap would then undo it.
+                tapNeeded = { state.value != on },
+                awaitResult = { state.first { it == on } }
+            )
         }
+    }
+
+    private companion object {
+        val BIND_TIMEOUT = 10.seconds
     }
 }

@@ -47,14 +47,14 @@ class HotspotAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     /**
-     * Taps the hotspot tile once and returns whether [awaitResult] completed in time. Runs on the
-     * main thread.
+     * Taps the hotspot tile once, unless [tapNeeded] says otherwise just before the tap, and returns
+     * whether [awaitResult] completed in time. Runs on the main thread.
      */
-    internal suspend fun tapHotspotTile(awaitResult: suspend () -> Unit): Boolean {
+    internal suspend fun tapHotspotTile(tapNeeded: () -> Boolean, awaitResult: suspend () -> Unit): Boolean {
         val screenWasOn = power.isInteractive
         return try {
             (screenWasOn || wakeScreen()) &&
-                quickSettings.tapHotspotTile() &&
+                quickSettings.tapHotspotTile(tapNeeded) &&
                 withTimeoutOrNull(RESULT_TIMEOUT) { awaitResult() } != null
         } finally {
             withContext(NonCancellable) { quickSettings.close() }

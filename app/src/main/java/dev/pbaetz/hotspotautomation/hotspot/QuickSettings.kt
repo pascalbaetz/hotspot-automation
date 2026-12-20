@@ -19,14 +19,18 @@ import kotlinx.coroutines.withTimeoutOrNull
  * as found by the prototype in issue #2, and may break with an Android update.
  */
 internal class QuickSettings(private val service: AccessibilityService) {
-    /** Opens Quick Settings and taps the hotspot tile once. Returns whether the tap was made. */
-    suspend fun tapHotspotTile(): Boolean {
+    /**
+     * Opens Quick Settings and taps the hotspot tile once, unless [tapNeeded] returns false just
+     * before the tap. Returns false if the tile could not be tapped.
+     */
+    suspend fun tapHotspotTile(tapNeeded: () -> Boolean): Boolean {
         val tile = openAndFindTile(hotspotTileLabel())
             ?.selfAndAncestors()
             ?.firstOrNull { it.isClickable }
             ?: return false
         delay(TILE_ANIMATION) // Let the animation finish, so that the tile's position is final.
-        return tile.refresh() && tap(tile)
+        // Nothing suspends between the check and dispatching the tap.
+        return tile.refresh() && (!tapNeeded() || tap(tile))
     }
 
     suspend fun close() {
