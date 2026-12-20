@@ -68,8 +68,10 @@ private fun MainScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Status and Trigger Device always come first, the other settings below them.
+                // Status and Trigger Device always come first, with only the hint that explains the
+                // status in between. The other settings follow below them.
                 StatusCard(uiState.status)
+                if (uiState.showAutoTurnOffHint) AutoTurnOffHint(onDismiss = onDismissAutoTurnOffHint)
                 val pairedDevices = uiState.pairedDevices
                 TriggerDeviceSection(
                     triggerDevice = uiState.triggerDevice,
@@ -85,7 +87,6 @@ private fun MainScreen(
                         Text(stringResource(R.string.no_paired_devices))
                     }
                 }
-                if (uiState.showAutoTurnOffHint) AutoTurnOffHint(onDismiss = onDismissAutoTurnOffHint)
                 AutomationSwitch(enabled = uiState.automationEnabled, onChange = onToggleAutomation)
                 LanguageSection(language = uiState.language, onChooseLanguage = onChooseLanguage)
             }
