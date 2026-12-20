@@ -1,0 +1,194 @@
+package dev.pbaetz.hotspotautomation.ui
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pbaetz.hotspotautomation.R
+import dev.pbaetz.hotspotautomation.data.Device
+import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.ui.theme.HotspotAutomationTheme
+
+@Composable
+fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Also runs after the permission dialog closes and when the user returns from the settings.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
+    MainScreen(uiState = uiState, onChooseDevice = viewModel::chooseTriggerDevice, modifier = modifier)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainScreen(uiState: MainUiState?, onChooseDevice: (Device) -> Unit, modifier: Modifier = Modifier) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }
+    ) { innerPadding ->
+        if (uiState != null) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().selectableGroup(),
+                contentPadding = innerPadding
+            ) {
+                item { TriggerDeviceCard(uiState.triggerDevice, Modifier.padding(16.dp)) }
+                item { SectionTitle(stringResource(R.string.paired_devices_title)) }
+                when (val pairedDevices = uiState.pairedDevices) {
+                    PairedDevices.PermissionMissing -> item { PermissionRequest() }
+
+                    PairedDevices.BluetoothOff -> item { Message(stringResource(R.string.bluetooth_off)) }
+
+                    is PairedDevices.Available -> if (pairedDevices.devices.isEmpty()) {
+                        item { Message(stringResource(R.string.no_paired_devices)) }
+                    } else {
+                        items(pairedDevices.devices, key = Device::address) { device ->
+                            DeviceRow(
+                                name = device.name,
+                                selected = device.address == uiState.triggerDevice?.address,
+                                onClick = { onChooseDevice(device) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TriggerDeviceCard(triggerDevice: Device?, modifier: Modifier = Modifier) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.trigger_device_title), style = MaterialTheme.typography.labelLarge)
+            Text(
+                text = triggerDevice?.name ?: stringResource(R.string.trigger_device_none),
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(stringResource(R.string.trigger_device_explanation), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleMedium
+    )
+}
+
+@Composable
+private fun Message(text: String, modifier: Modifier = Modifier) {
+    Text(text = text, modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+}
+
+@Composable
+private fun DeviceRow(name: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(name)
+    }
+}
+
+@Composable
+private fun PermissionRequest(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    // After repeated denials, Android ignores further requests, and only the settings still help.
+    var denied by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+    }
+    Column(
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(stringResource(R.string.bluetooth_permission_explanation))
+        Button(onClick = { launcher.launch(Manifest.permission.BLUETOOTH_CONNECT) }) {
+            Text(stringResource(R.string.bluetooth_permission_grant))
+        }
+        if (denied) {
+            Text(stringResource(R.string.bluetooth_permission_denied))
+            OutlinedButton(
+                onClick = {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null)
+                        )
+                    )
+                }
+            ) {
+                Text(stringResource(R.string.open_app_settings))
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun DevicesPreview() {
+    val car = Device("00:00:00:00:00:01", "Car")
+    val headphones = Device("00:00:00:00:00:02", "Headphones")
+    HotspotAutomationTheme {
+        MainScreen(
+            uiState = MainUiState(car, PairedDevices.Available(listOf(car, headphones))),
+            onChooseDevice = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun PermissionMissingPreview() {
+    HotspotAutomationTheme {
+        MainScreen(uiState = MainUiState(null, PairedDevices.PermissionMissing), onChooseDevice = {})
+    }
+}

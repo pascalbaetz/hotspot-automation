@@ -1,3 +1,13 @@
 <resources>
-    <string name="app_name">Hotspot Automation</string>
+    <string name="app_name" translatable="false">Hotspot Automation</string>
+    <string name="trigger_device_title">Trigger Device</string>
+    <string name="trigger_device_none">None chosen</string>
+    <string name="trigger_device_explanation">The hotspot follows this device\'s Bluetooth connection.</string>
+    <string name="paired_devices_title">Paired devices</string>
+    <string name="bluetooth_permission_explanation">To show your paired devices and notice when the Trigger Device connects, the app needs the “Nearby devices” permission.</string>
+    <string name="bluetooth_permission_grant">Grant permission</string>
+    <string name="bluetooth_permission_denied">The permission was not granted. If Android no longer asks for it, you can allow “Nearby devices” under Permissions in the app settings.</string>
+    <string name="open_app_settings">Open app settings</string>
+    <string name="bluetooth_off">Bluetooth is off. Turn it on to see your paired devices.</string>
+    <string name="no_paired_devices">No paired devices. Pair a device in Android\'s Bluetooth settings first.</string>
 </resources>
