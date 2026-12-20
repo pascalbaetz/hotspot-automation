@@ -34,7 +34,7 @@ interface DeviceRepository {
     suspend fun saveSession(session: SessionRecord?)
 
     /** What the Automation last failed to do, or null if its last attempt worked or nothing has failed. */
-    val lastFailedToggle: Flow<FailedToggle?>
+    val lastFailedToggle: Flow<Toggle?>
 
-    suspend fun saveLastFailedToggle(toggle: FailedToggle?)
+    suspend fun saveLastFailedToggle(toggle: Toggle?)
 }

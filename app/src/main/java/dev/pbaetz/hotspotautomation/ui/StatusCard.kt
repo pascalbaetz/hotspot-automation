@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.pbaetz.hotspotautomation.R
-import dev.pbaetz.hotspotautomation.data.FailedToggle
+import dev.pbaetz.hotspotautomation.data.Toggle
 import dev.pbaetz.hotspotautomation.domain.AutomationStatus
 
 /**
@@ -21,7 +21,7 @@ import dev.pbaetz.hotspotautomation.domain.AutomationStatus
  * hotspot, and what it last failed to do.
  */
 @Composable
-fun StatusCard(status: AutomationStatus, lastFailedToggle: FailedToggle?, modifier: Modifier = Modifier) {
+fun StatusCard(status: AutomationStatus, lastFailedToggle: Toggle?, modifier: Modifier = Modifier) {
     val (title, explanation) = when (status) {
         AutomationStatus.NoSession -> R.string.status_no_session to R.string.status_no_session_explanation
         AutomationStatus.InSession -> R.string.status_in_session to R.string.status_in_session_explanation
@@ -53,10 +53,10 @@ fun StatusCard(status: AutomationStatus, lastFailedToggle: FailedToggle?, modifi
 }
 
 @Composable
-private fun FailedToggleNote(toggle: FailedToggle) {
+private fun FailedToggleNote(toggle: Toggle) {
     val text = when (toggle) {
-        FailedToggle.TurnOn -> R.string.status_turning_on_failed
-        FailedToggle.TurnOff -> R.string.status_turning_off_failed
+        Toggle.TurnOn -> R.string.status_turning_on_failed
+        Toggle.TurnOff -> R.string.status_turning_off_failed
     }
     Text(
         text = stringResource(text),

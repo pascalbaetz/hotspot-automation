@@ -1,8 +1,8 @@
 package dev.pbaetz.hotspotautomation.domain
 
 import dev.pbaetz.hotspotautomation.data.Device
-import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
+import dev.pbaetz.hotspotautomation.data.Toggle
 import dev.pbaetz.hotspotautomation.domain.FakeNotifier.Notice.TurnedOff
 import dev.pbaetz.hotspotautomation.domain.FakeNotifier.Notice.TurnedOn
 import dev.pbaetz.hotspotautomation.domain.FakeNotifier.Notice.TurningOffFailed
@@ -785,7 +785,7 @@ class HotspotAutomationTest {
         elapse(1.milliseconds)
 
         assertEquals(1, attemptsBefore)
-        assertEquals(listOf(true, true), hotspot.attempts)
+        assertEquals(listOf(Toggle.TurnOn, Toggle.TurnOn), hotspot.attempts)
         assertTrue(hotspot.on)
     }
 
@@ -796,7 +796,7 @@ class HotspotAutomationTest {
 
         runWholeSession(automation)
 
-        assertEquals(listOf(true, true), hotspot.attempts)
+        assertEquals(listOf(Toggle.TurnOn, Toggle.TurnOn), hotspot.attempts)
         assertEquals(listOf(TurningOnFailed), notifier.sent)
     }
 
@@ -823,7 +823,7 @@ class HotspotAutomationTest {
         elapse(1.milliseconds)
 
         assertEquals(2, attemptsBefore)
-        assertEquals(listOf(true, false, false), hotspot.attempts)
+        assertEquals(listOf(Toggle.TurnOn, Toggle.TurnOff, Toggle.TurnOff), hotspot.attempts)
         assertFalse(hotspot.on)
     }
 
@@ -848,7 +848,7 @@ class HotspotAutomationTest {
         automation.onDeviceDisconnected(CAR.address)
         elapse(GRACE_PERIOD + RETRY_DELAY + GRACE_PERIOD)
 
-        assertEquals(listOf(true, false, false), hotspot.attempts)
+        assertEquals(listOf(Toggle.TurnOn, Toggle.TurnOff, Toggle.TurnOff), hotspot.attempts)
         assertEquals(listOf(TurnedOn, TurningOffFailed), notifier.sent)
     }
 
@@ -867,8 +867,9 @@ class HotspotAutomationTest {
         val automation = automation()
 
         automation.onDeviceConnected(CAR.address)
+        elapse(RETRY_DELAY)
 
-        assertEquals(FailedToggle.TurnOn, automation.lastFailedToggle.first())
+        assertEquals(Toggle.TurnOn, automation.lastFailedToggle.first())
     }
 
     @Test
@@ -877,6 +878,7 @@ class HotspotAutomationTest {
         val automation = automation()
 
         automation.onDeviceConnected(CAR.address)
+        elapse(RETRY_DELAY)
 
         assertNull(automation.lastFailedToggle.first())
         assertEquals(listOf(TurnedOn), notifier.sent)
@@ -891,7 +893,7 @@ class HotspotAutomationTest {
         automation.onDeviceDisconnected(CAR.address)
         elapse(GRACE_PERIOD + RETRY_DELAY)
 
-        assertEquals(FailedToggle.TurnOff, automation.lastFailedToggle.first())
+        assertEquals(Toggle.TurnOff, automation.lastFailedToggle.first())
     }
 
     @Test
@@ -901,9 +903,10 @@ class HotspotAutomationTest {
         val automation = automation()
 
         automation.onDeviceConnected(CAR.address)
+        elapse(RETRY_DELAY)
 
         assertEquals(emptyList<FakeNotifier.Notice>(), notifier.sent)
-        assertEquals(FailedToggle.TurnOn, automation.lastFailedToggle.first())
+        assertEquals(Toggle.TurnOn, automation.lastFailedToggle.first())
     }
 
     @Test
@@ -921,10 +924,97 @@ class HotspotAutomationTest {
     fun `the error is still shown after a process restart`() = runTest {
         hotspot.failures = 2
         automation().onDeviceConnected(CAR.address)
+        elapse(RETRY_DELAY)
 
         val restarted = automation()
 
-        assertEquals(FailedToggle.TurnOn, restarted.lastFailedToggle.first())
+        assertEquals(Toggle.TurnOn, restarted.lastFailedToggle.first())
+    }
+
+    @Test
+    fun `pausing before the second attempt to turn the hotspot on leaves it off`() = runTest {
+        hotspot.failures = 1
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+
+        changeSetting { automationEnabled.value = false }
+        elapse(RETRY_DELAY)
+
+        assertFalse(hotspot.on)
+        assertEquals(listOf(Toggle.TurnOn), hotspot.attempts)
+    }
+
+    @Test
+    fun `the Trigger Device disconnecting before the second attempt to turn the hotspot on does not delay it`() =
+        runTest {
+            hotspot.failures = 1
+            val automation = automation()
+            automation.onDeviceConnected(CAR.address)
+
+            automation.onDeviceDisconnected(CAR.address)
+
+            assertTrue(automation.gracePeriodRunning.value)
+        }
+
+    @Test
+    fun `a hotspot turned on from outside before the second attempt stays on when the Session ends`() = runTest {
+        hotspot.failures = 1
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+
+        switchFromOutside(on = true)
+        elapse(RETRY_DELAY)
+        automation.onDeviceDisconnected(CAR.address)
+        elapse(GRACE_PERIOD)
+
+        assertTrue(hotspot.on)
+        assertEquals(listOf(Toggle.TurnOn), hotspot.attempts)
+        assertNull(automation.lastFailedToggle.first())
+    }
+
+    @Test
+    fun `a hotspot turned off and on again from outside before the second attempt to turn it off stays on`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+        hotspot.failures = 1
+        automation.onDeviceDisconnected(CAR.address)
+        elapse(GRACE_PERIOD)
+
+        switchFromOutside(on = false)
+        switchFromOutside(on = true)
+        elapse(RETRY_DELAY)
+
+        assertTrue(hotspot.on)
+        assertEquals(listOf(Toggle.TurnOn, Toggle.TurnOff), hotspot.attempts)
+    }
+
+    @Test
+    fun `a new Session before the second attempt to turn the hotspot off keeps it on`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+        hotspot.failures = 1
+        automation.onDeviceDisconnected(CAR.address)
+        elapse(GRACE_PERIOD)
+
+        automation.onDeviceConnected(CAR.address)
+        elapse(RETRY_DELAY)
+
+        assertTrue(hotspot.on)
+    }
+
+    @Test
+    fun `the phone is kept awake until the second attempt`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+        hotspot.failures = 2
+        automation.onDeviceDisconnected(CAR.address)
+        elapse(GRACE_PERIOD)
+
+        val awakeBefore = automation.keepAwake.value
+        elapse(RETRY_DELAY)
+
+        assertTrue(awakeBefore)
+        assertFalse(automation.keepAwake.value)
     }
 
     /** The app process dies; a later [automation] starts it again. */

@@ -9,7 +9,7 @@ class FakeDeviceRepository : DeviceRepository {
     override val automationEnabled = MutableStateFlow(true)
     override val notificationsEnabled = MutableStateFlow(true)
     override val session = MutableStateFlow<SessionRecord?>(null)
-    override val lastFailedToggle = MutableStateFlow<FailedToggle?>(null)
+    override val lastFailedToggle = MutableStateFlow<Toggle?>(null)
 
     override suspend fun setTriggerDevice(device: Device) {
         triggerDevice.value = device
@@ -29,7 +29,7 @@ class FakeDeviceRepository : DeviceRepository {
         this.session.value = session
     }
 
-    override suspend fun saveLastFailedToggle(toggle: FailedToggle?) {
+    override suspend fun saveLastFailedToggle(toggle: Toggle?) {
         yield()
         lastFailedToggle.value = toggle
     }

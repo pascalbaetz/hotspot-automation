@@ -21,8 +21,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Device
-import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.data.Toggle
 import dev.pbaetz.hotspotautomation.domain.AutomationStatus
 import dev.pbaetz.hotspotautomation.language.AppLanguage
 import dev.pbaetz.hotspotautomation.ui.language.LanguageSection
@@ -113,7 +113,7 @@ private fun DevicesPreview() {
                 PairedDevices.Available(listOf(car, headphones)),
                 AppLanguage.System,
                 showAutoTurnOffHint = true,
-                lastFailedToggle = FailedToggle.TurnOn
+                lastFailedToggle = Toggle.TurnOn
             ),
             onToggleAutomation = {},
             onToggleNotifications = {},

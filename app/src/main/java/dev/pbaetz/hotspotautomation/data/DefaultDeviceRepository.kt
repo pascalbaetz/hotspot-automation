@@ -85,11 +85,11 @@ class DefaultDeviceRepository @Inject constructor(
         }
     }
 
-    override val lastFailedToggle: Flow<FailedToggle?> = dataStore.data
-        .map { preferences -> FailedToggle.entries.find { it.name == preferences[LAST_FAILED_TOGGLE] } }
+    override val lastFailedToggle: Flow<Toggle?> = dataStore.data
+        .map { preferences -> Toggle.entries.find { it.name == preferences[LAST_FAILED_TOGGLE] } }
         .distinctUntilChanged()
 
-    override suspend fun saveLastFailedToggle(toggle: FailedToggle?) {
+    override suspend fun saveLastFailedToggle(toggle: Toggle?) {
         dataStore.edit { preferences ->
             if (toggle ==
                 null

@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
-import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.HintRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.data.Toggle
 import dev.pbaetz.hotspotautomation.domain.AutomationStatus
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
 import dev.pbaetz.hotspotautomation.language.AppLanguage
@@ -33,7 +33,7 @@ data class MainUiState(
     /** Whether to tell the user that Android may turn the hotspot off by itself. */
     val showAutoTurnOffHint: Boolean,
     /** What the Automation last failed to do, until turning the hotspot on or off works again. */
-    val lastFailedToggle: FailedToggle?
+    val lastFailedToggle: Toggle?
 )
 
 @HiltViewModel

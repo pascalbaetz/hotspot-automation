@@ -51,11 +51,7 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
                 NotificationManager.IMPORTANCE_LOW
             )
         )
-        val notification = NotificationCompat.Builder(context, HOTSPOT_CHANNEL)
-            .setSmallIcon(icon)
-            .setContentTitle(context.getString(title))
-            .setContentIntent(openApp())
-            .setAutoCancel(true)
+        val notification = builder(HOTSPOT_CHANNEL, icon, title)
             .setSilent(true)
             .build()
         // One ID for both, so that turning off replaces the notification about turning on.
@@ -73,14 +69,10 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
                 NotificationManager.IMPORTANCE_HIGH
             ).apply { enableVibration(true) }
         )
-        val notification = NotificationCompat.Builder(context, FAILURE_CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification_hotspot_error)
-            .setContentTitle(context.getString(title))
+        val notification = builder(FAILURE_CHANNEL, R.drawable.ic_notification_hotspot_error, title)
             .setContentText(context.getString(text))
             .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(text)))
             .setCategory(NotificationCompat.CATEGORY_ERROR)
-            .setContentIntent(openApp())
-            .setAutoCancel(true)
             .build()
         // Its own ID, so that a later notification about the hotspot does not replace the failure.
         post(FAILURE_NOTIFICATION_ID, notification)
@@ -92,12 +84,20 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
         if (granted) manager.notify(id, notification)
     }
 
-    private fun openApp() = PendingIntent.getActivity(
-        context,
-        0,
-        Intent(context, MainActivity::class.java),
-        PendingIntent.FLAG_IMMUTABLE
-    )
+    /** Opens the app when tapped, and goes away then. */
+    private fun builder(channel: String, @DrawableRes icon: Int, @StringRes title: Int) =
+        NotificationCompat.Builder(context, channel)
+            .setSmallIcon(icon)
+            .setContentTitle(context.getString(title))
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    Intent(context, MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+            .setAutoCancel(true)
 
     private companion object {
         const val HOTSPOT_CHANNEL = "hotspot"
