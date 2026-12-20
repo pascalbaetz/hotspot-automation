@@ -1,10 +1,16 @@
 package dev.pbaetz.hotspotautomation.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -13,7 +19,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -61,7 +70,19 @@ private fun MainScreen(
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AppLogo()
+                        Text(stringResource(R.string.app_name))
+                    }
+                }
+            )
+        }
     ) { innerPadding ->
         if (uiState != null) {
             Column(
@@ -170,5 +191,18 @@ private fun PausedPreview() {
             onChooseLanguage = {},
             onDismissAutoTurnOffHint = {}
         )
+    }
+}
+
+/**
+ * The launcher icon, cut out as a circle like on the home screen. The layers of an adaptive icon are
+ * larger than what the launcher shows, so they overflow the circle by half of its size.
+ */
+@Composable
+private fun AppLogo(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.size(32.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+        // Decorative: the app name follows right after it.
+        Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.requiredSize(48.dp))
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(48.dp))
     }
 }
