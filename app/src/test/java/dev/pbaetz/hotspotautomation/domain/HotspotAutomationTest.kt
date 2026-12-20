@@ -19,6 +19,7 @@ import org.junit.Test
 
 class HotspotAutomationTest {
     private val hotspot = FakeHotspotController()
+    private val connections = FakeDeviceConnections()
     private val repository = FakeDeviceRepository().apply { triggerDevice.value = CAR }
     private var clock: FakePhoneClock? = null
     private var process: Job? = null
@@ -621,6 +622,58 @@ class HotspotAutomationTest {
         assertTrue(hotspot.on)
     }
 
+    @Test
+    fun `the Grace Period starts if the Trigger Device is gone when the process comes back`() = runTest {
+        automation().onDeviceConnected(CAR.address)
+        stopProcess()
+        connections.connected[CAR.address] = false
+
+        val restarted = automation()
+        runCurrent()
+        elapse(GRACE_PERIOD)
+
+        assertFalse(hotspot.on)
+        assertEquals(AutomationStatus.NoSession, restarted.status.value)
+    }
+
+    @Test
+    fun `the Session continues if the Trigger Device is still connected when the process comes back`() = runTest {
+        automation().onDeviceConnected(CAR.address)
+        stopProcess()
+        connections.connected[CAR.address] = true
+
+        val restarted = automation()
+        elapse(GRACE_PERIOD)
+
+        assertTrue(hotspot.on)
+        assertFalse(restarted.gracePeriodRunning.value)
+    }
+
+    @Test
+    fun `a new Trigger Device connecting right after it was chosen starts a new Session`() = runTest {
+        val automation = automation()
+        runCurrent()
+        automation.onDeviceConnected(CAR.address)
+        switchFromOutside(on = false)
+
+        repository.triggerDevice.value = HEADPHONES
+        automation.onDeviceConnected(HEADPHONES.address)
+
+        assertTrue(hotspot.on)
+    }
+
+    @Test
+    fun `the Trigger Device is kept through a pause and a restart`() = runTest {
+        automation()
+        changeSetting { automationEnabled.value = false }
+
+        val restarted = automation()
+        changeSetting { automationEnabled.value = true }
+        restarted.onDeviceConnected(CAR.address)
+
+        assertTrue(hotspot.on)
+    }
+
     /** The app process dies; a later [automation] starts it again. */
     private fun stopProcess() {
         process?.cancel()
@@ -634,7 +687,13 @@ class HotspotAutomationTest {
     private fun TestScope.automation(): HotspotAutomation {
         process?.cancel()
         val job = Job(backgroundScope.coroutineContext.job).also { process = it }
-        return HotspotAutomation(hotspot, repository, clock(), CoroutineScope(backgroundScope.coroutineContext + job))
+        return HotspotAutomation(
+            hotspot,
+            repository,
+            connections,
+            clock(),
+            CoroutineScope(backgroundScope.coroutineContext + job)
+        )
     }
 
     private fun TestScope.clock() = clock ?: FakePhoneClock(testScheduler).also { clock = it }

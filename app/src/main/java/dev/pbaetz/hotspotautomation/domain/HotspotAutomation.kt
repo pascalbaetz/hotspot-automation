@@ -31,6 +31,7 @@ import kotlinx.coroutines.sync.withLock
 class HotspotAutomation(
     private val hotspot: HotspotController,
     private val deviceRepository: DeviceRepository,
+    private val connections: DeviceConnections,
     private val clock: PhoneClock,
     private val scope: CoroutineScope
 ) {
@@ -73,7 +74,10 @@ class HotspotAutomation(
         restoration.join()
         mutex.withLock {
             val enabled = deviceRepository.automationEnabled.first()
-            if (!enabled || deviceRepository.triggerDevice.first()?.address != address) return
+            val triggerDeviceAddress = deviceRepository.triggerDevice.first()?.address
+            // The settings may have changed just now, before the Automation could notice.
+            applySettings(enabled, triggerDeviceAddress)
+            if (!enabled || triggerDeviceAddress != address) return
             val current = session
             if (current != null) {
                 val disconnectedAt = current.disconnectedAt
@@ -107,13 +111,12 @@ class HotspotAutomation(
         mutableStatus.value = idleStatus()
         val stored = deviceRepository.session.first() ?: return
         val triggerDeviceAddress = deviceRepository.triggerDevice.first()?.address
-        if (stored.bootCount != clock.bootCount()) {
-            // Restarting the phone ends the Session.
-            deviceRepository.saveSession(null)
-            return
-        }
-        if (!enabled || stored.triggerDeviceAddress != triggerDeviceAddress) {
-            // The previous process died before it could end the Session with a Release.
+        // Restarting the phone ends the Session. So do the settings, if the previous process died
+        // before it could end the Session with a Release.
+        val ended = stored.bootCount != clock.bootCount() ||
+            !enabled ||
+            stored.triggerDeviceAddress != triggerDeviceAddress
+        if (ended) {
             deviceRepository.saveSession(null)
             return
         }
@@ -124,7 +127,10 @@ class HotspotAutomation(
         }
         // Completes at once if the hotspot went off while the process was gone: a Release as well.
         if (stored.ownership == HotspotOwnership.Owned) ownership = watchForRelease(waitForOnFirst = false)
-        stored.disconnectedAt?.let(::startGracePeriod)
+        val disconnectedAt = stored.disconnectedAt
+            ?: clock.sinceBoot().takeIf { connections.isConnected(stored.triggerDeviceAddress) == false }
+                ?.also { now -> save(stored.copy(disconnectedAt = now)) }
+        disconnectedAt?.let(::startGracePeriod)
     }
 
     /** Pausing the Automation or choosing a different Trigger Device ends the Session with a Release. */
