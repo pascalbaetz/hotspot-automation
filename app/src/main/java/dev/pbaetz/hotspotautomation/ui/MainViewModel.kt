@@ -27,9 +27,13 @@ class MainViewModel @Inject constructor(private val deviceRepository: DeviceRepo
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<MainUiState?> = combine(
         deviceRepository.triggerDevice,
-        refreshCount.flatMapLatest { deviceRepository.pairedDevices },
-        ::MainUiState
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+        refreshCount.flatMapLatest { deviceRepository.pairedDevices }
+    ) { triggerDevice, pairedDevices ->
+        // The stored name is outdated if the device has been renamed since it was chosen.
+        val current = (pairedDevices as? PairedDevices.Available)?.devices
+            ?.find { it.address == triggerDevice?.address }
+        MainUiState(current ?: triggerDevice, pairedDevices)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /** Reads the paired devices again, because the permission may have changed unnoticed. */
     fun refresh() {
