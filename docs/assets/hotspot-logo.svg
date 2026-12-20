@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <g id="background">
+    <rect width="1200" height="1200" fill="#070F2E"/>
+  </g>
+  <g id="artwork" stroke-linecap="round" stroke-linejoin="round">
+    <g id="arrows" fill="#0AF8BD" stroke="#0AF8BD">
+      <circle cx="404" cy="856" r="21" stroke="none"/>
+      <circle cx="796" cy="344" r="21" stroke="none"/>
+      <path d="M404 856 A322 322 0 0 1 385 360.3" fill="none" stroke-width="42" stroke-linecap="butt"/>
+      <path d="M358.6 335.6 L428.7 320.4 L407.2 388.8 Z" stroke-width="14"/>
+      <path d="M796 344 A322 322 0 0 1 815 839.7" fill="none" stroke-width="42" stroke-linecap="butt"/>
+      <path d="M841.4 864.4 L771.3 879.6 L792.8 811.2 Z" stroke-width="14"/>
+    </g>
+    <g id="wifi">
+      <path d="M381 478 A288 288 0 0 1 735 478
+               M433 544 A204 204 0 0 1 683 544
+               M485 610 A120 120 0 0 1 631 610"
+            stroke="#FFFFFF" stroke-width="51" fill="none"/>
+      <circle cx="558" cy="705" r="36" fill="#FFFFFF"/>
+    </g>
+    <path id="bluetooth" d="M640 687 L740 771 L688 815 V643 L740 687 L640 771"
+          stroke="#09B4FE" stroke-width="26" fill="none"/>
+  </g>
+</svg>

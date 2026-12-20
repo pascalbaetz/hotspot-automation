@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The artwork group of docs/assets/hotspot-logo.svg in one colour. The launcher tints it for themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1200"
+    android:viewportHeight="1200">
+    <!-- Arrows -->
+    <path
+        android:pathData="M383,856 a21,21 0 1,1 42,0 a21,21 0 1,1 -42,0 Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M775,344 a21,21 0 1,1 42,0 a21,21 0 1,1 -42,0 Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M404,856 A322,322 0 0,1 385,360.3"
+        android:strokeWidth="42"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M358.6,335.6 L428.7,320.4 L407.2,388.8 Z"
+        android:fillColor="#FFFFFF"
+        android:strokeWidth="14"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M796,344 A322,322 0 0,1 815,839.7"
+        android:strokeWidth="42"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M841.4,864.4 L771.3,879.6 L792.8,811.2 Z"
+        android:fillColor="#FFFFFF"
+        android:strokeWidth="14"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <!-- Wi-Fi -->
+    <path
+        android:pathData="M381,478 A288,288 0 0,1 735,478 M433,544 A204,204 0 0,1 683,544 M485,610 A120,120 0 0,1 631,610"
+        android:strokeWidth="51"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M522,705 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0 Z"
+        android:fillColor="#FFFFFF" />
+    <!-- Bluetooth -->
+    <path
+        android:pathData="M640,687 L740,771 L688,815 V643 L740,687 L640,771"
+        android:strokeWidth="26"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
