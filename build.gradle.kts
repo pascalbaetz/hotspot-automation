@@ -13,11 +13,13 @@ spotless {
     val ktlintVersion = libs.versions.ktlint.get()
     val composeRules = libs.compose.rules.ktlint.get().toString()
     kotlin {
-        target("*/src/**/*.kt")
+        target("**/*.kt")
+        targetExclude("**/build/**")
         ktlint(ktlintVersion).customRuleSets(listOf(composeRules))
     }
     kotlinGradle {
-        target("*.gradle.kts", "*/*.gradle.kts")
+        target("**/*.gradle.kts")
+        targetExclude("**/build/**")
         ktlint(ktlintVersion)
     }
 }
