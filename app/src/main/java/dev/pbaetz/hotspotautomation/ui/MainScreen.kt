@@ -27,6 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -171,17 +172,31 @@ private fun ChooseDeviceDialog(
     onChooseDevice: (Device) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val matches = devices.filter { it.name.contains(query.trim(), ignoreCase = true) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.trigger_device_choose)) },
         text = {
-            LazyColumn(modifier = Modifier.selectableGroup()) {
-                items(devices, key = Device::address) { device ->
-                    DeviceRow(
-                        name = device.name,
-                        selected = device.address == triggerDevice?.address,
-                        onClick = { onChooseDevice(device) }
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.search)) },
+                    singleLine = true
+                )
+                if (matches.isEmpty()) {
+                    Text(stringResource(R.string.no_matching_devices))
+                }
+                LazyColumn(modifier = Modifier.selectableGroup()) {
+                    items(matches, key = Device::address) { device ->
+                        DeviceRow(
+                            name = device.name,
+                            selected = device.address == triggerDevice?.address,
+                            onClick = { onChooseDevice(device) }
+                        )
+                    }
                 }
             }
         },

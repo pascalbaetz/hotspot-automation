@@ -4,6 +4,8 @@
     <string name="trigger_device_none">None chosen</string>
     <string name="trigger_device_explanation">The hotspot follows this device\'s Bluetooth connection.</string>
     <string name="trigger_device_choose">Choose Trigger Device</string>
+    <string name="search">Search</string>
+    <string name="no_matching_devices">No matching device</string>
     <string name="cancel">Cancel</string>
     <string name="bluetooth_permission_explanation">To show your paired devices and notice when the Trigger Device connects, the app needs the “Nearby devices” permission.</string>
     <string name="bluetooth_permission_grant">Grant permission</string>
