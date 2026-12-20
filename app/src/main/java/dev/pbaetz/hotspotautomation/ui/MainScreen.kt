@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -75,20 +78,19 @@ private fun MainScreen(uiState: MainUiState?, onChooseDevice: (Device) -> Unit, 
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                TriggerDeviceCard(uiState.triggerDevice)
-                when (val pairedDevices = uiState.pairedDevices) {
+                val pairedDevices = uiState.pairedDevices
+                TriggerDeviceChooser(
+                    triggerDevice = uiState.triggerDevice,
+                    devices = (pairedDevices as? PairedDevices.Available)?.devices.orEmpty(),
+                    onChooseDevice = onChooseDevice
+                )
+                when (pairedDevices) {
                     PairedDevices.PermissionMissing -> PermissionRequest()
 
                     PairedDevices.BluetoothOff -> Text(stringResource(R.string.bluetooth_off))
 
                     is PairedDevices.Available -> if (pairedDevices.devices.isEmpty()) {
                         Text(stringResource(R.string.no_paired_devices))
-                    } else {
-                        DeviceChooser(
-                            devices = pairedDevices.devices,
-                            triggerDevice = uiState.triggerDevice,
-                            onChooseDevice = onChooseDevice
-                        )
                     }
                 }
             }
@@ -96,59 +98,97 @@ private fun MainScreen(uiState: MainUiState?, onChooseDevice: (Device) -> Unit, 
     }
 }
 
+/**
+ * Shows the Trigger Device. Tapping it opens a dialog to choose one of the [devices], unless there
+ * are none.
+ */
 @Composable
-private fun TriggerDeviceCard(triggerDevice: Device?, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.trigger_device_title), style = MaterialTheme.typography.labelLarge)
-            Text(
-                text = triggerDevice?.name ?: stringResource(R.string.trigger_device_none),
-                style = MaterialTheme.typography.titleLarge
-            )
-            Text(stringResource(R.string.trigger_device_explanation), style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}
-
-/** A button that opens a dialog with all [devices]. Choosing one closes the dialog. */
-@Composable
-private fun DeviceChooser(
-    devices: List<Device>,
+private fun TriggerDeviceChooser(
     triggerDevice: Device?,
+    devices: List<Device>,
     onChooseDevice: (Device) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var dialogOpen by rememberSaveable { mutableStateOf(false) }
-    Button(onClick = { dialogOpen = true }, modifier = modifier) {
-        Text(
-            stringResource(
-                if (triggerDevice == null) R.string.trigger_device_choose else R.string.trigger_device_change
-            )
-        )
-    }
-    if (dialogOpen) {
-        AlertDialog(
-            onDismissRequest = { dialogOpen = false },
-            title = { Text(stringResource(R.string.trigger_device_choose)) },
-            text = {
-                LazyColumn(modifier = Modifier.selectableGroup()) {
-                    items(devices, key = Device::address) { device ->
-                        DeviceRow(
-                            name = device.name,
-                            selected = device.address == triggerDevice?.address,
-                            onClick = {
-                                onChooseDevice(device)
-                                dialogOpen = false
-                            }
-                        )
-                    }
-                }
+    TriggerDeviceCard(
+        triggerDevice = triggerDevice,
+        onClick = if (devices.isEmpty()) null else ({ dialogOpen = true }),
+        modifier = modifier
+    )
+    if (dialogOpen && devices.isNotEmpty()) {
+        ChooseDeviceDialog(
+            triggerDevice = triggerDevice,
+            devices = devices,
+            onChooseDevice = { device ->
+                onChooseDevice(device)
+                dialogOpen = false
             },
-            confirmButton = {
-                TextButton(onClick = { dialogOpen = false }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { dialogOpen = false }
         )
     }
+}
+
+/** Only looks tappable if [onClick] is given. */
+@Composable
+private fun TriggerDeviceCard(triggerDevice: Device?, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val clickable = if (onClick == null) {
+        Modifier
+    } else {
+        Modifier.clickable(
+            onClickLabel = stringResource(R.string.trigger_device_choose),
+            role = Role.Button,
+            onClick = onClick
+        )
+    }
+    Card(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = clickable.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.trigger_device_title), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = triggerDevice?.name ?: stringResource(R.string.trigger_device_none),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = stringResource(R.string.trigger_device_explanation),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            if (onClick != null) {
+                Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChooseDeviceDialog(
+    triggerDevice: Device?,
+    devices: List<Device>,
+    onChooseDevice: (Device) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.trigger_device_choose)) },
+        text = {
+            LazyColumn(modifier = Modifier.selectableGroup()) {
+                items(devices, key = Device::address) { device ->
+                    DeviceRow(
+                        name = device.name,
+                        selected = device.address == triggerDevice?.address,
+                        onClick = { onChooseDevice(device) }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
 }
 
 @Composable

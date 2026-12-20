@@ -3,7 +3,6 @@
     <string name="trigger_device_none">Keines ausgewählt</string>
     <string name="trigger_device_explanation">Der Hotspot richtet sich nach der Bluetooth-Verbindung dieses Geräts.</string>
     <string name="trigger_device_choose">Auslösegerät wählen</string>
-    <string name="trigger_device_change">Auslösegerät ändern</string>
     <string name="cancel">Abbrechen</string>
     <string name="bluetooth_permission_explanation">Um deine gekoppelten Geräte anzuzeigen und zu bemerken, wenn sich das Auslösegerät verbindet, braucht die App die Berechtigung „Geräte in der Nähe“.</string>
     <string name="bluetooth_permission_grant">Berechtigung erteilen</string>
