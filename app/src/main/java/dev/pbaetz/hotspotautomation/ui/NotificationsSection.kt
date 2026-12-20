@@ -7,15 +7,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,11 +21,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -65,20 +60,12 @@ fun NotificationsSection(enabled: Boolean, onChange: (Boolean) -> Unit, modifier
         }
     }
     Card(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.notifications_title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.notifications_explanation), style = MaterialTheme.typography.bodyMedium)
-            }
-            // The whole row toggles, so the switch itself takes no clicks.
-            Switch(checked = enabled, onCheckedChange = null)
-        }
+        SwitchRow(
+            title = stringResource(R.string.notifications_title),
+            explanation = stringResource(R.string.notifications_explanation),
+            checked = enabled,
+            onChange = onChange
+        )
         if (enabled && !allowed) {
             NotificationsBlocked(
                 onAllow = requestPermission,

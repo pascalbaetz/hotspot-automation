@@ -9,7 +9,7 @@ complexity:
   LargeClass:
     # A test class is a flat list of independent examples that share one fixture; its length says
     # nothing about its complexity.
-    excludes: ['**/test/**']
+    excludes: ['**/*Test.kt']
   TooManyFunctions:
     # Small private steps make a class easier to read; only its public interface has to stay small.
     ignorePrivate: true

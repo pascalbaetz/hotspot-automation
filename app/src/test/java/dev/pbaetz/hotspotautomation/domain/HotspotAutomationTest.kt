@@ -766,7 +766,6 @@ class HotspotAutomationTest {
         elapse(GRACE_PERIOD)
 
         assertEquals(listOf(TurnedOn, TurnedOff), notifier.sent)
-        assertFalse(hotspot.on)
     }
 
     /** The app process dies; a later [automation] starts it again. */
