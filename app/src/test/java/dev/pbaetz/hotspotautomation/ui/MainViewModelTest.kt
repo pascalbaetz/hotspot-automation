@@ -1,15 +1,17 @@
 package dev.pbaetz.hotspotautomation.ui
 
 import dev.pbaetz.hotspotautomation.data.Device
-import dev.pbaetz.hotspotautomation.data.DeviceRepository
+import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.domain.FakeHotspotController
+import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
 import dev.pbaetz.hotspotautomation.language.AppLanguage
 import dev.pbaetz.hotspotautomation.language.AppLanguageSetting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -63,12 +65,12 @@ class MainViewModelTest {
     fun `the app language is shown`() = runTest {
         languageSetting.language = AppLanguage.German
 
-        assertEquals(AppLanguage.German, shownLanguage(MainViewModel(repository, languageSetting)))
+        assertEquals(AppLanguage.German, shownLanguage(viewModel()))
     }
 
     @Test
     fun `choosing a language makes it the app language`() = runTest {
-        val viewModel = MainViewModel(repository, languageSetting)
+        val viewModel = viewModel()
 
         viewModel.chooseLanguage(AppLanguage.English)
 
@@ -78,7 +80,7 @@ class MainViewModelTest {
 
     @Test
     fun `a language changed in Android's settings is shown after a refresh`() = runTest {
-        val viewModel = MainViewModel(repository, languageSetting)
+        val viewModel = viewModel()
         shownLanguage(viewModel)
 
         languageSetting.language = AppLanguage.German
@@ -87,8 +89,14 @@ class MainViewModelTest {
         assertEquals(AppLanguage.German, shownLanguage(viewModel))
     }
 
-    private suspend fun shownTriggerDeviceName(): String? =
-        MainViewModel(repository, languageSetting).uiState.filterNotNull().first().triggerDevice?.name
+    private fun TestScope.viewModel() = MainViewModel(
+        repository,
+        languageSetting,
+        HotspotAutomation(FakeHotspotController(), repository, backgroundScope)
+    )
+
+    private suspend fun TestScope.shownTriggerDeviceName(): String? =
+        viewModel().uiState.filterNotNull().first().triggerDevice?.name
 
     private suspend fun shownLanguage(viewModel: MainViewModel): AppLanguage =
         viewModel.uiState.filterNotNull().first().language
@@ -96,13 +104,4 @@ class MainViewModelTest {
 
 private class FakeAppLanguageSetting : AppLanguageSetting {
     override var language = AppLanguage.System
-}
-
-private class FakeDeviceRepository : DeviceRepository {
-    override val pairedDevices = MutableStateFlow<PairedDevices>(PairedDevices.PermissionMissing)
-    override val triggerDevice = MutableStateFlow<Device?>(null)
-
-    override suspend fun setTriggerDevice(device: Device) {
-        triggerDevice.value = device
-    }
 }
