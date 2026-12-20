@@ -2,7 +2,8 @@ package dev.pbaetz.hotspotautomation.data
 
 import kotlinx.coroutines.flow.Flow
 
-/** The paired devices, the Trigger Device, the settings of the Automation and the persisted Session. */
+/** The paired devices, the Trigger Device, the settings of the Automation, the persisted Session and the last
+ * failed toggle. */
 interface DeviceRepository {
     /**
      * Follows changes while it is collected, except for the Bluetooth permission: Android does not
@@ -31,4 +32,9 @@ interface DeviceRepository {
 
     /** Replaces the persisted Session; null removes it. */
     suspend fun saveSession(session: SessionRecord?)
+
+    /** What the Automation last failed to do, or null if its last attempt worked or nothing has failed. */
+    val lastFailedToggle: Flow<FailedToggle?>
+
+    suspend fun saveLastFailedToggle(toggle: FailedToggle?)
 }

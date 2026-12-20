@@ -12,5 +12,13 @@ class FakeNotifier : Notifier {
         sent += Notice.TurnedOff
     }
 
-    enum class Notice { TurnedOn, TurnedOff }
+    override fun turningOnFailed() {
+        sent += Notice.TurningOnFailed
+    }
+
+    override fun turningOffFailed() {
+        sent += Notice.TurningOffFailed
+    }
+
+    enum class Notice { TurnedOn, TurnedOff, TurningOnFailed, TurningOffFailed }
 }

@@ -36,7 +36,10 @@ class GracePeriodWakeLock @Inject constructor(
     }
 
     private companion object {
-        /** In case it is never released. Long enough to turn the hotspot off after the Grace Period. */
-        val TIMEOUT = HotspotAutomation.GRACE_PERIOD + 30.seconds
+        /**
+         * In case it is never released. Long enough to turn the hotspot off after the Grace Period,
+         * including a second attempt after [HotspotAutomation.RETRY_DELAY].
+         */
+        val TIMEOUT = HotspotAutomation.GRACE_PERIOD + HotspotAutomation.RETRY_DELAY + 60.seconds
     }
 }

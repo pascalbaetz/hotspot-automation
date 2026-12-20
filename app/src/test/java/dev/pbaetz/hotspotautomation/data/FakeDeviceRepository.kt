@@ -9,6 +9,7 @@ class FakeDeviceRepository : DeviceRepository {
     override val automationEnabled = MutableStateFlow(true)
     override val notificationsEnabled = MutableStateFlow(true)
     override val session = MutableStateFlow<SessionRecord?>(null)
+    override val lastFailedToggle = MutableStateFlow<FailedToggle?>(null)
 
     override suspend fun setTriggerDevice(device: Device) {
         triggerDevice.value = device
@@ -26,5 +27,10 @@ class FakeDeviceRepository : DeviceRepository {
         // Like DataStore, it suspends, which fails in a cancelled coroutine.
         yield()
         this.session.value = session
+    }
+
+    override suspend fun saveLastFailedToggle(toggle: FailedToggle?) {
+        yield()
+        lastFailedToggle.value = toggle
     }
 }

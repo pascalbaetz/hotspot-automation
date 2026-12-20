@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
+import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.HintRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
 import dev.pbaetz.hotspotautomation.domain.AutomationStatus
@@ -30,7 +31,9 @@ data class MainUiState(
     val pairedDevices: PairedDevices,
     val language: AppLanguage,
     /** Whether to tell the user that Android may turn the hotspot off by itself. */
-    val showAutoTurnOffHint: Boolean
+    val showAutoTurnOffHint: Boolean,
+    /** What the Automation last failed to do, until turning the hotspot on or off works again. */
+    val lastFailedToggle: FailedToggle?
 )
 
 @HiltViewModel
@@ -58,8 +61,14 @@ class MainViewModel @Inject constructor(
         deviceRepository.triggerDevice,
         refreshCount.flatMapLatest { deviceRepository.pairedDevices },
         language,
-        hints.autoTurnOffHintDismissed
-    ) { (status, enabled, notificationsEnabled), triggerDevice, pairedDevices, language, hintDismissed ->
+        combine(hints.autoTurnOffHintDismissed, automation.lastFailedToggle, ::Pair)
+    ) {
+            (status, enabled, notificationsEnabled),
+            triggerDevice,
+            pairedDevices,
+            language,
+            (hintDismissed, lastFailedToggle)
+        ->
         // The stored name is outdated if the device has been renamed since it was chosen.
         val current = (pairedDevices as? PairedDevices.Available)?.devices
             ?.find { it.address == triggerDevice?.address }
@@ -70,7 +79,8 @@ class MainViewModel @Inject constructor(
             triggerDevice = current ?: triggerDevice,
             pairedDevices = pairedDevices,
             language = language,
-            showAutoTurnOffHint = !hintDismissed
+            showAutoTurnOffHint = !hintDismissed,
+            lastFailedToggle = lastFailedToggle
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 

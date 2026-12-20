@@ -13,11 +13,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.pbaetz.hotspotautomation.R
+import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.domain.AutomationStatus
 
-/** Shows whether the Automation is paused, whether a Session is running, and whether it has released the hotspot. */
+/**
+ * Shows whether the Automation is paused, whether a Session is running, whether it has released the
+ * hotspot, and what it last failed to do.
+ */
 @Composable
-fun StatusCard(status: AutomationStatus, modifier: Modifier = Modifier) {
+fun StatusCard(status: AutomationStatus, lastFailedToggle: FailedToggle?, modifier: Modifier = Modifier) {
     val (title, explanation) = when (status) {
         AutomationStatus.NoSession -> R.string.status_no_session to R.string.status_no_session_explanation
         AutomationStatus.InSession -> R.string.status_in_session to R.string.status_in_session_explanation
@@ -43,6 +47,21 @@ fun StatusCard(status: AutomationStatus, modifier: Modifier = Modifier) {
                 text = stringResource(explanation),
                 style = MaterialTheme.typography.bodyMedium
             )
+            if (lastFailedToggle != null) FailedToggleNote(lastFailedToggle)
         }
     }
+}
+
+@Composable
+private fun FailedToggleNote(toggle: FailedToggle) {
+    val text = when (toggle) {
+        FailedToggle.TurnOn -> R.string.status_turning_on_failed
+        FailedToggle.TurnOff -> R.string.status_turning_off_failed
+    }
+    Text(
+        text = stringResource(text),
+        modifier = Modifier.padding(top = 8.dp),
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodyMedium
+    )
 }

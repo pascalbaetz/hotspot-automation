@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Device
+import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.PairedDevices
 import dev.pbaetz.hotspotautomation.domain.AutomationStatus
 import dev.pbaetz.hotspotautomation.language.AppLanguage
@@ -72,7 +73,7 @@ private fun MainScreen(
             ) {
                 // Status and Trigger Device always come first, with only the hint that explains the
                 // status in between. The other settings follow below them.
-                StatusCard(uiState.status)
+                StatusCard(uiState.status, uiState.lastFailedToggle)
                 if (uiState.showAutoTurnOffHint) AutoTurnOffHint(onDismiss = onDismissAutoTurnOffHint)
                 val pairedDevices = uiState.pairedDevices
                 TriggerDeviceSection(
@@ -111,7 +112,8 @@ private fun DevicesPreview() {
                 car,
                 PairedDevices.Available(listOf(car, headphones)),
                 AppLanguage.System,
-                showAutoTurnOffHint = true
+                showAutoTurnOffHint = true,
+                lastFailedToggle = FailedToggle.TurnOn
             ),
             onToggleAutomation = {},
             onToggleNotifications = {},
@@ -134,7 +136,8 @@ private fun PermissionMissingPreview() {
                 null,
                 PairedDevices.PermissionMissing,
                 AppLanguage.German,
-                showAutoTurnOffHint = false
+                showAutoTurnOffHint = false,
+                lastFailedToggle = null
             ),
             onToggleAutomation = {},
             onToggleNotifications = {},
@@ -158,7 +161,8 @@ private fun PausedPreview() {
                 car,
                 PairedDevices.Available(listOf(car)),
                 AppLanguage.System,
-                showAutoTurnOffHint = false
+                showAutoTurnOffHint = false,
+                lastFailedToggle = null
             ),
             onToggleAutomation = {},
             onToggleNotifications = {},

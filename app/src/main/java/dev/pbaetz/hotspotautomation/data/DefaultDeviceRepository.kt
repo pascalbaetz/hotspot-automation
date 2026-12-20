@@ -85,6 +85,22 @@ class DefaultDeviceRepository @Inject constructor(
         }
     }
 
+    override val lastFailedToggle: Flow<FailedToggle?> = dataStore.data
+        .map { preferences -> FailedToggle.entries.find { it.name == preferences[LAST_FAILED_TOGGLE] } }
+        .distinctUntilChanged()
+
+    override suspend fun saveLastFailedToggle(toggle: FailedToggle?) {
+        dataStore.edit { preferences ->
+            if (toggle ==
+                null
+            ) {
+                preferences.remove(LAST_FAILED_TOGGLE)
+            } else {
+                preferences[LAST_FAILED_TOGGLE] = toggle.name
+            }
+        }
+    }
+
     private companion object {
         val TRIGGER_DEVICE_ADDRESS = stringPreferencesKey("trigger_device_address")
         val TRIGGER_DEVICE_NAME = stringPreferencesKey("trigger_device_name")
@@ -94,5 +110,6 @@ class DefaultDeviceRepository @Inject constructor(
         val SESSION_TRIGGER_DEVICE_ADDRESS = stringPreferencesKey("session_trigger_device_address")
         val SESSION_OWNERSHIP = stringPreferencesKey("session_ownership")
         val SESSION_DISCONNECTED_AT_MILLIS = longPreferencesKey("session_disconnected_at_millis")
+        val LAST_FAILED_TOGGLE = stringPreferencesKey("last_failed_toggle")
     }
 }

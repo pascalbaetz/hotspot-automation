@@ -16,7 +16,15 @@ class FakeHotspotController : HotspotController {
     /** Runs after the hotspot has come on, before [turnOn] returns. */
     var whileTurningOn: () -> Unit = {}
 
+    /** How many of the next calls to [turnOn] and [turnOff] fail, leaving the hotspot as it is. */
+    var failures = 0
+
+    /** Every call to [turnOn] and [turnOff], in order: true for on. */
+    val attempts = mutableListOf<Boolean>()
+
     override suspend fun turnOn(): Boolean {
+        attempts += true
+        if (fails()) return false
         if (!on) {
             on = true
             whileTurningOn()
@@ -25,9 +33,13 @@ class FakeHotspotController : HotspotController {
     }
 
     override suspend fun turnOff(): Boolean {
+        attempts += false
+        if (fails()) return false
         on = false
         return true
     }
+
+    private fun fails() = (failures > 0).also { if (it) failures-- }
 
     private companion object {
         const val BUFFER = 64
