@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,8 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -66,27 +68,27 @@ private fun MainScreen(uiState: MainUiState?, onChooseDevice: (Device) -> Unit, 
         topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }
     ) { innerPadding ->
         if (uiState != null) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().selectableGroup(),
-                contentPadding = innerPadding
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(innerPadding)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                item { TriggerDeviceCard(uiState.triggerDevice, Modifier.padding(16.dp)) }
-                item { SectionTitle(stringResource(R.string.paired_devices_title)) }
+                TriggerDeviceCard(uiState.triggerDevice)
                 when (val pairedDevices = uiState.pairedDevices) {
-                    PairedDevices.PermissionMissing -> item { PermissionRequest() }
+                    PairedDevices.PermissionMissing -> PermissionRequest()
 
-                    PairedDevices.BluetoothOff -> item { Message(stringResource(R.string.bluetooth_off)) }
+                    PairedDevices.BluetoothOff -> Text(stringResource(R.string.bluetooth_off))
 
                     is PairedDevices.Available -> if (pairedDevices.devices.isEmpty()) {
-                        item { Message(stringResource(R.string.no_paired_devices)) }
+                        Text(stringResource(R.string.no_paired_devices))
                     } else {
-                        items(pairedDevices.devices, key = Device::address) { device ->
-                            DeviceRow(
-                                name = device.name,
-                                selected = device.address == uiState.triggerDevice?.address,
-                                onClick = { onChooseDevice(device) }
-                            )
-                        }
+                        DeviceChooser(
+                            devices = pairedDevices.devices,
+                            triggerDevice = uiState.triggerDevice,
+                            onChooseDevice = onChooseDevice
+                        )
                     }
                 }
             }
@@ -108,18 +110,45 @@ private fun TriggerDeviceCard(triggerDevice: Device?, modifier: Modifier = Modif
     }
 }
 
+/** A button that opens a dialog with all [devices]. Choosing one closes the dialog. */
 @Composable
-private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleMedium
-    )
-}
-
-@Composable
-private fun Message(text: String, modifier: Modifier = Modifier) {
-    Text(text = text, modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+private fun DeviceChooser(
+    devices: List<Device>,
+    triggerDevice: Device?,
+    onChooseDevice: (Device) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var dialogOpen by rememberSaveable { mutableStateOf(false) }
+    Button(onClick = { dialogOpen = true }, modifier = modifier) {
+        Text(
+            stringResource(
+                if (triggerDevice == null) R.string.trigger_device_choose else R.string.trigger_device_change
+            )
+        )
+    }
+    if (dialogOpen) {
+        AlertDialog(
+            onDismissRequest = { dialogOpen = false },
+            title = { Text(stringResource(R.string.trigger_device_choose)) },
+            text = {
+                LazyColumn(modifier = Modifier.selectableGroup()) {
+                    items(devices, key = Device::address) { device ->
+                        DeviceRow(
+                            name = device.name,
+                            selected = device.address == triggerDevice?.address,
+                            onClick = {
+                                onChooseDevice(device)
+                                dialogOpen = false
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { dialogOpen = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
 }
 
 @Composable
@@ -129,7 +158,7 @@ private fun DeviceRow(name: String, selected: Boolean, onClick: () -> Unit, modi
             .fillMaxWidth()
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 56.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -146,10 +175,7 @@ private fun PermissionRequest(modifier: Modifier = Modifier) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         denied = !granted
     }
-    Column(
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.bluetooth_permission_explanation))
         Button(onClick = { launcher.launch(Manifest.permission.BLUETOOTH_CONNECT) }) {
             Text(stringResource(R.string.bluetooth_permission_grant))
