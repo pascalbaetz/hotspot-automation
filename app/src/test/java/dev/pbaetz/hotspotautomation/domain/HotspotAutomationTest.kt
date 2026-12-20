@@ -312,10 +312,6 @@ class HotspotAutomationTest {
         assertEquals(AutomationStatus.InSession, automation.status.value)
     }
 
-    /**
-     * Starts the app process anew, as Android may do at any time: the previous [HotspotAutomation]
-     * stops, and a new one takes over with the same hotspot, repository and clock.
-     */
     @Test
     fun `connecting the Trigger Device while paused leaves the hotspot off`() = runTest {
         val automation = automation()
@@ -610,12 +606,31 @@ class HotspotAutomationTest {
         assertTrue(hotspot.on)
     }
 
+    @Test
+    fun `a pause that the process could not apply before it died still leaves the hotspot on`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+        automation.onDeviceDisconnected(CAR.address)
+        stopProcess()
+        repository.automationEnabled.value = false
+        advanceTimeBy(GRACE_PERIOD)
+
+        automation()
+        runCurrent()
+
+        assertTrue(hotspot.on)
+    }
+
     /** The app process dies; a later [automation] starts it again. */
     private fun stopProcess() {
         process?.cancel()
         process = null
     }
 
+    /**
+     * Starts the app process anew, as Android may do at any time: the previous [HotspotAutomation]
+     * stops, and a new one takes over with the same hotspot, repository and clock.
+     */
     private fun TestScope.automation(): HotspotAutomation {
         process?.cancel()
         val job = Job(backgroundScope.coroutineContext.job).also { process = it }

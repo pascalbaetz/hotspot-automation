@@ -106,8 +106,14 @@ class HotspotAutomation(
         enabled = deviceRepository.automationEnabled.first()
         mutableStatus.value = idleStatus()
         val stored = deviceRepository.session.first() ?: return
+        val triggerDeviceAddress = deviceRepository.triggerDevice.first()?.address
         if (stored.bootCount != clock.bootCount()) {
             // Restarting the phone ends the Session.
+            deviceRepository.saveSession(null)
+            return
+        }
+        if (!enabled || stored.triggerDeviceAddress != triggerDeviceAddress) {
+            // The previous process died before it could end the Session with a Release.
             deviceRepository.saveSession(null)
             return
         }
@@ -117,7 +123,7 @@ class HotspotAutomation(
             else -> AutomationStatus.InSession
         }
         // Completes at once if the hotspot went off while the process was gone: a Release as well.
-        if (stored.ownership == HotspotOwnership.Owned) ownership = watchForRelease(untilOff = true)
+        if (stored.ownership == HotspotOwnership.Owned) ownership = watchForRelease(waitForOnFirst = false)
         stored.disconnectedAt?.let(::startGracePeriod)
     }
 
@@ -140,25 +146,25 @@ class HotspotAutomation(
     }
 
     private suspend fun takeOwnership() {
-        val watch = watchForRelease(untilOff = false)
-        // Saved first, so that a hotspot that comes on just before the process dies is still owned.
-        updateOwnership(HotspotOwnership.Owned)
+        val watch = watchForRelease(waitForOnFirst = true)
+        // Saved only once the hotspot is on. Should the process die in between, the hotspot stays on
+        // rather than a hotspot turned on by someone else being turned off.
         if (hotspot.turnOn()) {
             ownership = watch
+            updateOwnership(HotspotOwnership.Owned)
         } else {
             watch.cancel()
-            updateOwnership(HotspotOwnership.NotOwned)
         }
     }
 
     /**
      * Watches from now on, so that no turn-off by someone else is missed, however soon it follows.
-     * Unless [untilOff], it first waits for the hotspot to come on, because the Automation is about
+     * With [waitForOnFirst], it first waits for the hotspot to come on, because the Automation is about
      * to turn it on.
      */
-    private fun watchForRelease(untilOff: Boolean): Job {
+    private fun watchForRelease(waitForOnFirst: Boolean): Job {
         val watch = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            hotspot.isOn.dropWhile { on -> !untilOff && !on }.first { on -> !on }
+            hotspot.isOn.dropWhile { on -> waitForOnFirst && !on }.first { on -> !on }
         }
         watch.invokeOnCompletion { cause -> if (cause == null) onRelease(watch) }
         return watch
