@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.detekt)
 }
 
 android {
@@ -38,6 +39,18 @@ android {
     buildFeatures {
         compose = true
     }
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+}
+
+// On its own, the detekt task has no type resolution, so it silently skips many active rules, and
+// it leaves out androidTest. Let it run the type-resolving tasks for all source sets instead.
+tasks.detekt {
+    setSource(files())
+    dependsOn(tasks.detektMain, tasks.detektTest)
 }
 
 dependencies {

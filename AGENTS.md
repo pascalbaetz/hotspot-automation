@@ -1,3 +1,12 @@
+## Before committing
+
+Run these from the repo root and fix what they report:
+
+1. `./gradlew spotlessApply` formats Kotlin and `*.gradle.kts` files. It fails on violations it cannot fix.
+2. `./gradlew spotlessCheck detekt lint assembleDebug` must pass.
+
+Formatting rules (ktlint and compose-rules) are configured in `.editorconfig`, detekt in `config/detekt/detekt.yml`. Fix detekt findings or adjust the rule there with a reason; do not add a baseline file.
+
 ## Agent skills
 
 ### Issue tracker
