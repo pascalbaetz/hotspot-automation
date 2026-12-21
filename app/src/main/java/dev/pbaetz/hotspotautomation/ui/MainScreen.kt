@@ -17,7 +17,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +35,9 @@ import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.PairedDevices
 import dev.pbaetz.hotspotautomation.data.Toggle
-import dev.pbaetz.hotspotautomation.domain.AutomationStatus
+import dev.pbaetz.hotspotautomation.domain.HotspotTest
+import dev.pbaetz.hotspotautomation.domain.Prerequisite
+import dev.pbaetz.hotspotautomation.domain.TestResult
 import dev.pbaetz.hotspotautomation.language.AppLanguage
 import dev.pbaetz.hotspotautomation.ui.language.LanguageSection
 import dev.pbaetz.hotspotautomation.ui.theme.HotspotAutomationTheme
@@ -48,26 +53,34 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     }
     MainScreen(
         uiState = uiState,
-        onToggleAutomation = viewModel::setAutomationEnabled,
-        onToggleNotifications = viewModel::setNotificationsEnabled,
-        onChooseDevice = viewModel::chooseTriggerDevice,
-        onChooseLanguage = viewModel::chooseLanguage,
-        onDismissAutoTurnOffHint = viewModel::dismissAutoTurnOffHint,
+        actions = MainScreenActions(
+            onToggleAutomation = viewModel::setAutomationEnabled,
+            onToggleNotifications = viewModel::setNotificationsEnabled,
+            onChooseDevice = viewModel::chooseTriggerDevice,
+            onChooseLanguage = viewModel::chooseLanguage,
+            onDismissAutoTurnOffHint = viewModel::dismissAutoTurnOffHint,
+            onOpenQuickSettings = viewModel::openQuickSettings,
+            onStartTest = viewModel::startTest
+        ),
         modifier = modifier
     )
 }
 
+/** Everything the user can do on the screen. */
+@Immutable
+private data class MainScreenActions(
+    val onToggleAutomation: (Boolean) -> Unit = {},
+    val onToggleNotifications: (Boolean) -> Unit = {},
+    val onChooseDevice: (Device) -> Unit = {},
+    val onChooseLanguage: (AppLanguage) -> Unit = {},
+    val onDismissAutoTurnOffHint: () -> Unit = {},
+    val onOpenQuickSettings: () -> Unit = {},
+    val onStartTest: () -> Unit = {}
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScreen(
-    uiState: MainUiState?,
-    onToggleAutomation: (Boolean) -> Unit,
-    onToggleNotifications: (Boolean) -> Unit,
-    onChooseDevice: (Device) -> Unit,
-    onChooseLanguage: (AppLanguage) -> Unit,
-    onDismissAutoTurnOffHint: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun MainScreen(uiState: MainUiState?, actions: MainScreenActions, modifier: Modifier = Modifier) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -84,112 +97,144 @@ private fun MainScreen(
             )
         }
     ) { innerPadding ->
-        if (uiState != null) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(innerPadding)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Status and Trigger Device always come first, with only the hint that explains the
-                // status in between. The other settings follow below them.
-                StatusCard(uiState.status, uiState.lastFailedToggle)
-                if (uiState.showAutoTurnOffHint) AutoTurnOffHint(onDismiss = onDismissAutoTurnOffHint)
-                val pairedDevices = uiState.pairedDevices
-                TriggerDeviceSection(
-                    triggerDevice = uiState.triggerDevice,
-                    devices = (pairedDevices as? PairedDevices.Available)?.devices.orEmpty(),
-                    onChooseDevice = onChooseDevice
-                )
-                when (pairedDevices) {
-                    PairedDevices.PermissionMissing -> BluetoothPermissionRequest()
+        if (uiState != null) MainContent(uiState, actions, Modifier.padding(innerPadding))
+    }
+}
 
-                    PairedDevices.BluetoothOff -> Text(stringResource(R.string.bluetooth_off))
+@Composable
+private fun MainContent(uiState: MainUiState, actions: MainScreenActions, modifier: Modifier = Modifier) {
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    val pairedDevices = uiState.pairedDevices
+    val devices = (pairedDevices as? PairedDevices.Available)?.devices.orEmpty()
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Status and Trigger Device always come first, with only the hint that explains the
+        // status in between. The other settings follow below them.
+        StatusCard(
+            status = uiState.status,
+            missing = uiState.missingPrerequisites,
+            lastFailedToggle = uiState.lastFailedToggle,
+            fixes = PrerequisiteFixes(
+                triggerDeviceName = uiState.triggerDevice?.name,
+                onChooseTriggerDevice = if (devices.isEmpty()) null else ({ sheetOpen = true }),
+                onOpenQuickSettings = actions.onOpenQuickSettings
+            )
+        )
+        if (uiState.showAutoTurnOffHint) AutoTurnOffHint(onDismiss = actions.onDismissAutoTurnOffHint)
+        TriggerDeviceSection(
+            triggerDevice = uiState.triggerDevice,
+            devices = devices,
+            sheetOpen = sheetOpen,
+            onSheetOpenChange = { sheetOpen = it },
+            onChooseDevice = actions.onChooseDevice
+        )
+        when (pairedDevices) {
+            // The status asks for the permission.
+            PairedDevices.PermissionMissing -> Unit
 
-                    is PairedDevices.Available -> if (pairedDevices.devices.isEmpty()) {
-                        Text(stringResource(R.string.no_paired_devices))
-                    }
-                }
-                AutomationSwitch(enabled = uiState.automationEnabled, onChange = onToggleAutomation)
-                NotificationsSection(enabled = uiState.notificationsEnabled, onChange = onToggleNotifications)
-                LanguageSection(language = uiState.language, onChooseLanguage = onChooseLanguage)
+            PairedDevices.BluetoothOff -> Text(stringResource(R.string.bluetooth_off))
+
+            is PairedDevices.Available -> if (pairedDevices.devices.isEmpty()) {
+                Text(stringResource(R.string.no_paired_devices))
             }
         }
+        AutomationSwitch(enabled = uiState.automationEnabled, onChange = actions.onToggleAutomation)
+        TestSection(
+            test = uiState.test,
+            availability = uiState.testAvailability,
+            onStartTest = actions.onStartTest
+        )
+        NotificationsSection(enabled = uiState.notificationsEnabled, onChange = actions.onToggleNotifications)
+        LanguageSection(language = uiState.language, onChooseLanguage = actions.onChooseLanguage)
     }
 }
 
-@Preview
-@Composable
-private fun DevicesPreview() {
-    val car = Device("00:00:00:00:00:01", "Car")
-    val headphones = Device("00:00:00:00:00:02", "Headphones")
-    HotspotAutomationTheme {
-        MainScreen(
-            uiState = MainUiState(
-                AutomationStatus.InSession,
-                automationEnabled = true,
-                notificationsEnabled = true,
-                car,
-                PairedDevices.Available(listOf(car, headphones)),
-                AppLanguage.System,
-                showAutoTurnOffHint = true,
-                lastFailedToggle = Toggle.TurnOn
-            ),
-            onToggleAutomation = {},
-            onToggleNotifications = {},
-            onChooseDevice = {},
-            onChooseLanguage = {},
-            onDismissAutoTurnOffHint = {}
-        )
-    }
-}
+private val previewCar = Device("00:00:00:00:00:01", "Car")
+
+private val previewState = MainUiState(
+    status = ShownStatus.Ready,
+    missingPrerequisites = emptyList(),
+    automationEnabled = true,
+    notificationsEnabled = true,
+    triggerDevice = previewCar,
+    pairedDevices = PairedDevices.Available(listOf(previewCar, Device("00:00:00:00:00:02", "Headphones"))),
+    language = AppLanguage.System,
+    showAutoTurnOffHint = false,
+    lastFailedToggle = null,
+    test = HotspotTest.Finished(TestResult.Passed),
+    testAvailability = TestAvailability.Available
+)
 
 @Preview
 @Composable
-private fun PermissionMissingPreview() {
+private fun ReadyPreview() {
     HotspotAutomationTheme {
-        MainScreen(
-            uiState = MainUiState(
-                AutomationStatus.NoSession,
-                automationEnabled = true,
-                notificationsEnabled = true,
-                null,
-                PairedDevices.PermissionMissing,
-                AppLanguage.German,
-                showAutoTurnOffHint = false,
-                lastFailedToggle = null
-            ),
-            onToggleAutomation = {},
-            onToggleNotifications = {},
-            onChooseDevice = {},
-            onChooseLanguage = {},
-            onDismissAutoTurnOffHint = {}
-        )
+        MainScreen(uiState = previewState.copy(showAutoTurnOffHint = true), actions = MainScreenActions())
     }
 }
 
 @Preview
 @Composable
 private fun PausedPreview() {
-    val car = Device("00:00:00:00:00:01", "Car")
     HotspotAutomationTheme {
         MainScreen(
-            uiState = MainUiState(
-                AutomationStatus.Paused,
+            uiState = previewState.copy(
+                status = ShownStatus.Paused,
                 automationEnabled = false,
-                notificationsEnabled = true,
-                car,
-                PairedDevices.Available(listOf(car)),
-                AppLanguage.System,
-                showAutoTurnOffHint = false,
-                lastFailedToggle = null
+                test = HotspotTest.None
             ),
-            onToggleAutomation = {},
-            onToggleNotifications = {},
-            onChooseDevice = {},
-            onChooseLanguage = {},
-            onDismissAutoTurnOffHint = {}
+            actions = MainScreenActions()
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun InSessionPreview() {
+    HotspotAutomationTheme {
+        MainScreen(
+            uiState = previewState.copy(
+                status = ShownStatus.InSession,
+                test = HotspotTest.None,
+                testAvailability = TestAvailability.DuringSession
+            ),
+            actions = MainScreenActions()
+        )
+    }
+}
+
+@Preview(heightDp = 1400)
+@Composable
+private fun BlockedPreview() {
+    HotspotAutomationTheme {
+        MainScreen(
+            uiState = previewState.copy(
+                status = ShownStatus.Blocked,
+                missingPrerequisites = listOf(
+                    Prerequisite.AccessibilityService,
+                    Prerequisite.HotspotTile,
+                    Prerequisite.TriggerDevicePaired
+                ),
+                pairedDevices = PairedDevices.Available(listOf(Device("00:00:00:00:00:02", "Headphones"))),
+                test = HotspotTest.Finished(TestResult.SwitchFailed),
+                testAvailability = TestAvailability.PrerequisiteMissing
+            ),
+            actions = MainScreenActions()
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun LastErrorPreview() {
+    HotspotAutomationTheme {
+        MainScreen(
+            uiState = previewState.copy(lastFailedToggle = Toggle.TurnOff, test = HotspotTest.Waiting),
+            actions = MainScreenActions()
         )
     }
 }

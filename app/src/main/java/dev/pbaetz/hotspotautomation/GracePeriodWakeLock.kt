@@ -12,7 +12,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the CPU awake while the Grace Period runs, or a second attempt to switch the hotspot waits.
+ * Keeps the CPU awake while the Grace Period runs, a second attempt to switch the hotspot waits, or a
+ * test waits for the phone to be locked.
  * Otherwise a locked phone may sleep through their end, and the hotspot stays on long after the
  * Trigger Device has gone.
  */

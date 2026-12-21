@@ -1,5 +1,6 @@
 package dev.pbaetz.hotspotautomation.hotspot
 
+import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.net.TetheringInterface
 import android.net.TetheringManager
@@ -26,7 +27,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Singleton
 class AccessibilityHotspotController @Inject constructor(@param:ApplicationContext context: Context) :
-    HotspotController {
+    HotspotController,
+    QuickSettingsPanel {
     /** Null until the system has reported the state, which it does right after registration. */
     private val state = MutableStateFlow<Boolean?>(null)
 
@@ -66,6 +68,10 @@ class AccessibilityHotspotController @Inject constructor(@param:ApplicationConte
     override suspend fun turnOn() = switchTo(on = true)
 
     override suspend fun turnOff() = switchTo(on = false)
+
+    override fun open() {
+        service.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+    }
 
     internal fun attach(service: HotspotAccessibilityService) {
         this.service.value = service

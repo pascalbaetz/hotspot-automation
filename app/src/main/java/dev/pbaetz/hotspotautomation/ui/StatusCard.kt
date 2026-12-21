@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,27 +15,39 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Toggle
-import dev.pbaetz.hotspotautomation.domain.AutomationStatus
+import dev.pbaetz.hotspotautomation.domain.Prerequisite
 
 /**
- * Shows whether the Automation is paused, whether a Session is running, whether it has released the
- * hotspot, and what it last failed to do.
+ * Shows whether the Automation is ready, blocked, paused or in a Session, every missing prerequisite
+ * with a way to fix it, and what the Automation last failed to do.
  */
 @Composable
-fun StatusCard(status: AutomationStatus, lastFailedToggle: Toggle?, modifier: Modifier = Modifier) {
+fun StatusCard(
+    status: ShownStatus,
+    missing: List<Prerequisite>,
+    lastFailedToggle: Toggle?,
+    fixes: PrerequisiteFixes,
+    modifier: Modifier = Modifier
+) {
     val (title, explanation) = when (status) {
-        AutomationStatus.NoSession -> R.string.status_no_session to R.string.status_no_session_explanation
-        AutomationStatus.InSession -> R.string.status_in_session to R.string.status_in_session_explanation
-        AutomationStatus.Released -> R.string.status_released to R.string.status_released_explanation
-        AutomationStatus.Paused -> R.string.status_paused to R.string.status_paused_explanation
+        ShownStatus.Ready -> R.string.status_ready to R.string.status_ready_explanation
+        ShownStatus.Blocked -> R.string.status_blocked to R.string.status_blocked_explanation
+        ShownStatus.InSession -> R.string.status_in_session to R.string.status_in_session_explanation
+        ShownStatus.Released -> R.string.status_released to R.string.status_released_explanation
+        ShownStatus.Paused -> R.string.status_paused to R.string.status_paused_explanation
     }
-    val colors = if (status == AutomationStatus.InSession || status == AutomationStatus.Released) {
-        CardDefaults.cardColors(
+    val colors = when (status) {
+        ShownStatus.InSession, ShownStatus.Released -> CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         )
-    } else {
-        CardDefaults.cardColors()
+
+        ShownStatus.Blocked -> CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        )
+
+        ShownStatus.Ready, ShownStatus.Paused -> CardDefaults.cardColors()
     }
     Card(modifier = modifier.fillMaxWidth(), colors = colors) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -48,6 +61,10 @@ fun StatusCard(status: AutomationStatus, lastFailedToggle: Toggle?, modifier: Mo
                 style = MaterialTheme.typography.bodyMedium
             )
             if (lastFailedToggle != null) FailedToggleNote(lastFailedToggle)
+            if (missing.isNotEmpty()) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                MissingPrerequisites(missing, fixes)
+            }
         }
     }
 }

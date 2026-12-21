@@ -27,3 +27,11 @@ _Avoid_: Our hotspot, active hotspot
 **Release**:
 The Automation giving up an Owned Hotspot, either because someone else (the user or Android itself) turned it off, or because the user paused the Automation or chose a different Trigger Device. After a Release, the Automation leaves the hotspot alone until the next Session.
 _Avoid_: Reset, disown
+
+**Prerequisite**:
+Something the Automation needs in order to work: the accessibility service is enabled, the Bluetooth permission is granted, the hotspot tile is among the active Quick Settings tiles, and a Trigger Device is chosen and still paired. While one is missing, the Trigger Device connecting starts no Session but reports the missing ones.
+_Avoid_: Requirement, precondition, setup step
+
+**Test**:
+A trial run, started by the user, of switching the hotspot, to see whether that still works: after 10 seconds it switches the hotspot to the opposite state and back. It is not a Session and never creates an Owned Hotspot. A Session takes precedence: the Trigger Device connecting cancels a Test that has not begun, or waits until a running one has restored the hotspot.
+_Avoid_: Self-test, dry run, check

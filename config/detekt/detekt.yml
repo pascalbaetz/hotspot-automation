@@ -17,6 +17,9 @@ complexity:
     # Composables take one lambda per event instead of the view model, as compose-rules recommends.
     # Hilt's provider functions take exactly what the constructor they call takes.
     ignoreAnnotated: ['Composable', 'Provides']
+    # HotspotAutomation takes one port per thing it needs from the phone, plus time and a scope.
+    # Bundling ports only to pass fewer of them would hide what the class depends on.
+    allowedConstructorParameters: 7
 
 style:
   UnusedPrivateFunction:
