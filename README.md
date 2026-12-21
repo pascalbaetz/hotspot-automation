@@ -25,7 +25,7 @@ The app is not on Google Play, which restricts accessibility services to approve
 
 ## Privacy
 
-The app has no internet permission. Nothing leaves the phone, and nothing is backed up.
+The app has no internet permission. Nothing leaves the phone, except in Android's own backup.
 
 ## Development
 
