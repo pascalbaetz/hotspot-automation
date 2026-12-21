@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Versions pinned on purpose in gradle/libs.versions.toml, see the comments there. An update
+      # to one of them often breaks the build, so it must not hold back the other updates.
+      pinned:
+        patterns:
+          - "com.diffplug.spotless*"
+          - "com.pinterest.ktlint*"
+          - "io.nlopez.compose.rules*"
+          - "dev.detekt*"
+          - "org.jetbrains.kotlinx:kotlinx-coroutines*"
+      gradle:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        update-types: [minor, patch]
