@@ -31,6 +31,8 @@ The app has no internet permission. Nothing leaves the phone, except in Android'
 
 Build with `./gradlew assembleDebug`. The checks to run before committing are in [AGENTS.md](AGENTS.md). Domain language is in [GLOSSARY.md](GLOSSARY.md), architecture decisions are in [docs/adr](docs/adr).
 
+To publish a GitHub-Release, push a tag `vX.Y.Z` on `main`. The [workflow](.github/workflows/github-release.yml) builds and signs the APK and creates a draft. Install the APK from the draft on a phone, check that the hotspot still switches, then publish the draft.
+
 ## License
 
 [MIT](LICENSE). The search and dropdown icons are [Material Symbols](https://github.com/google/material-design-icons) (Apache License 2.0). The files in [docs/agents](docs/agents) are based on [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).
