@@ -263,9 +263,11 @@ class HotspotAutomation(
 
     /**
      * Notifies about the outcome of [toggle]. A failure is kept as the last one until a toggle works
-     * again, also if the user has turned notifications off.
+     * again, also if the user has turned notifications off. Then its notification goes as well.
      */
     private suspend fun report(toggle: Toggle, succeeded: Boolean) {
+        // Also with notifications turned off: a notification from before would otherwise stay.
+        if (succeeded && deviceRepository.lastFailedToggle.first() != null) notifier.dismissFailure()
         deviceRepository.saveLastFailedToggle(if (succeeded) null else toggle)
         notify(
             when (toggle) {

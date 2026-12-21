@@ -41,6 +41,9 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
     override fun turningOffFailed() =
         showFailure(R.string.notification_turning_off_failed, R.string.notification_turning_off_failed_text)
 
+    // Needs no permission. Should the user have removed the notification already, it does nothing.
+    override fun dismissFailure() = manager.cancel(FAILURE_NOTIFICATION_ID)
+
     private fun showHotspot(@DrawableRes icon: Int, @StringRes title: Int) {
         // Created every time, so that the channel's name follows the app language. Low importance on
         // purpose: these go to the silent notifications, and Android keeps them out of the status bar.

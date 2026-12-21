@@ -3,6 +3,7 @@ package dev.pbaetz.hotspotautomation.domain
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
 import dev.pbaetz.hotspotautomation.data.Toggle
+import dev.pbaetz.hotspotautomation.domain.FakeNotifier.Notice.FailureDismissed
 import dev.pbaetz.hotspotautomation.domain.FakeNotifier.Notice.TurnedOff
 import dev.pbaetz.hotspotautomation.domain.FakeNotifier.Notice.TurnedOn
 import dev.pbaetz.hotspotautomation.domain.FakeNotifier.Notice.TurningOffFailed
@@ -918,6 +919,29 @@ class HotspotAutomationTest {
         automation.onDeviceConnected(CAR.address)
 
         assertNull(automation.lastFailedToggle.first())
+    }
+
+    @Test
+    fun `the error notification disappears once turning the hotspot on works again`() = runTest {
+        hotspot.failures = 2
+        val automation = automation()
+        runWholeSession(automation)
+
+        automation.onDeviceConnected(CAR.address)
+
+        assertEquals(listOf(TurningOnFailed, FailureDismissed, TurnedOn), notifier.sent)
+    }
+
+    @Test
+    fun `with notifications turned off since, the error notification still disappears`() = runTest {
+        hotspot.failures = 2
+        val automation = automation()
+        runWholeSession(automation)
+        changeSetting { notificationsEnabled.value = false }
+
+        automation.onDeviceConnected(CAR.address)
+
+        assertEquals(listOf(TurningOnFailed, FailureDismissed), notifier.sent)
     }
 
     @Test

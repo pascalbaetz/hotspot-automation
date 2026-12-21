@@ -13,4 +13,7 @@ interface Notifier {
 
     /** Turning an Owned Hotspot off has failed twice; it may still be on. */
     fun turningOffFailed()
+
+    /** Removes the notification about a failure, because turning the hotspot on or off works again. */
+    fun dismissFailure()
 }
