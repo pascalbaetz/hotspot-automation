@@ -7,6 +7,8 @@ updates:
     groups:
       # Versions pinned on purpose in gradle/libs.versions.toml, see the comments there. An update
       # to one of them often breaks the build, so it must not hold back the other updates.
+      # Dependabot puts a dependency into the most specific group, not the first one, and counts
+      # update-types as more specific. So the "gradle" group has to exclude these patterns itself.
       pinned:
         patterns:
           - "com.diffplug.spotless*"
@@ -16,6 +18,12 @@ updates:
           - "org.jetbrains.kotlinx:kotlinx-coroutines*"
       gradle:
         update-types: [minor, patch]
+        exclude-patterns:
+          - "com.diffplug.spotless*"
+          - "com.pinterest.ktlint*"
+          - "io.nlopez.compose.rules*"
+          - "dev.detekt*"
+          - "org.jetbrains.kotlinx:kotlinx-coroutines*"
 
   - package-ecosystem: github-actions
     directory: /
