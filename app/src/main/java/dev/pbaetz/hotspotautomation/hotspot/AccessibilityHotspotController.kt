@@ -5,7 +5,9 @@ import android.content.Context
 import android.net.TetheringInterface
 import android.net.TetheringManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.pbaetz.hotspotautomation.data.SwitchFailure
 import dev.pbaetz.hotspotautomation.domain.HotspotController
+import dev.pbaetz.hotspotautomation.domain.SwitchResult
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
@@ -81,11 +83,12 @@ class AccessibilityHotspotController @Inject constructor(@param:ApplicationConte
         this.service.compareAndSet(service, null)
     }
 
-    private suspend fun switchTo(on: Boolean): Boolean = mutex.withLock {
-        if (state.filterNotNull().first() == on) return true
+    private suspend fun switchTo(on: Boolean): SwitchResult = mutex.withLock {
+        if (state.filterNotNull().first() == on) return SwitchResult.Switched
         // When a Bluetooth event has just started the process, the system may not have bound the
         // service yet. Without it, nothing can tap the tile.
-        val service = withTimeoutOrNull(BIND_TIMEOUT) { service.filterNotNull().first() } ?: return false
+        val service = withTimeoutOrNull(BIND_TIMEOUT) { service.filterNotNull().first() }
+            ?: return SwitchResult.Failed(SwitchFailure.AccessibilityServiceNotRunning)
         withContext(Dispatchers.Main) {
             service.tapHotspotTile(
                 // The hotspot may have changed while Quick Settings opened. A tap would then undo it.

@@ -1,7 +1,9 @@
 package dev.pbaetz.hotspotautomation.domain
 
 import dev.pbaetz.hotspotautomation.data.Device
+import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
+import dev.pbaetz.hotspotautomation.data.SwitchFailure
 import dev.pbaetz.hotspotautomation.data.Toggle
 import dev.pbaetz.hotspotautomation.domain.FakeNotifier.Notice.FailureDismissed
 import dev.pbaetz.hotspotautomation.domain.FakeNotifier.Notice.PrerequisitesMissing
@@ -872,7 +874,7 @@ class HotspotAutomationTest {
         automation.onDeviceConnected(CAR.address)
         elapse(RETRY_DELAY)
 
-        assertEquals(Toggle.TurnOn, automation.lastFailedToggle.first())
+        assertEquals(Toggle.TurnOn, automation.lastFailedToggle.first()?.toggle)
     }
 
     @Test
@@ -896,7 +898,7 @@ class HotspotAutomationTest {
         automation.onDeviceDisconnected(CAR.address)
         elapse(GRACE_PERIOD + RETRY_DELAY)
 
-        assertEquals(Toggle.TurnOff, automation.lastFailedToggle.first())
+        assertEquals(Toggle.TurnOff, automation.lastFailedToggle.first()?.toggle)
     }
 
     @Test
@@ -909,7 +911,7 @@ class HotspotAutomationTest {
         elapse(RETRY_DELAY)
 
         assertEquals(emptyList<FakeNotifier.Notice>(), notifier.sent)
-        assertEquals(Toggle.TurnOn, automation.lastFailedToggle.first())
+        assertEquals(Toggle.TurnOn, automation.lastFailedToggle.first()?.toggle)
     }
 
     @Test
@@ -954,7 +956,7 @@ class HotspotAutomationTest {
 
         val restarted = automation()
 
-        assertEquals(Toggle.TurnOn, restarted.lastFailedToggle.first())
+        assertEquals(Toggle.TurnOn, restarted.lastFailedToggle.first()?.toggle)
     }
 
     @Test
@@ -1044,6 +1046,59 @@ class HotspotAutomationTest {
     }
 
     @Test
+    fun `after two failures to turn the hotspot on, the error shows why`() = runTest {
+        val automation = automation()
+        hotspot.failures = 2
+        hotspot.failureReason = SwitchFailure.TileNotFound
+
+        automation.onDeviceConnected(CAR.address)
+        elapse(RETRY_DELAY)
+
+        assertEquals(FailedToggle(Toggle.TurnOn, SwitchFailure.TileNotFound), automation.lastFailedToggle.first())
+    }
+
+    @Test
+    fun `after two failures to turn the hotspot off, the error shows why`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+        hotspot.failures = 2
+        hotspot.failureReason = SwitchFailure.AccessibilityServiceNotRunning
+
+        automation.onDeviceDisconnected(CAR.address)
+        elapse(GRACE_PERIOD)
+        elapse(RETRY_DELAY)
+
+        assertEquals(
+            FailedToggle(Toggle.TurnOff, SwitchFailure.AccessibilityServiceNotRunning),
+            automation.lastFailedToggle.first()
+        )
+    }
+
+    @Test
+    fun `the error notification says why turning the hotspot on failed`() = runTest {
+        val automation = automation()
+        hotspot.failures = 2
+        hotspot.failureReason = SwitchFailure.TileNotFound
+
+        automation.onDeviceConnected(CAR.address)
+        elapse(RETRY_DELAY)
+
+        assertEquals(listOf(SwitchFailure.TileNotFound), notifier.failureReasons)
+    }
+
+    @Test
+    fun `a test that cannot find the hotspot tile says so`() = runTest {
+        val automation = automation()
+        hotspot.failures = 1
+        hotspot.failureReason = SwitchFailure.TileNotFound
+
+        automation.startTest()
+        elapse(TEST_DELAY)
+
+        assertEquals(HotspotTest.Finished(TestResult.SwitchFailed(SwitchFailure.TileNotFound)), automation.test.value)
+    }
+
+    @Test
     fun `connecting the Trigger Device while a prerequisite is missing reports it`() = runTest {
         val automation = automation()
         prerequisites.missing += Prerequisite.AccessibilityService
@@ -1057,7 +1112,7 @@ class HotspotAutomationTest {
     @Test
     fun `connecting the Trigger Device while a prerequisite is missing starts no Session`() = runTest {
         val automation = automation()
-        prerequisites.missing += Prerequisite.HotspotTile
+        prerequisites.missing += Prerequisite.BluetoothPermission
 
         automation.onDeviceConnected(CAR.address)
 
@@ -1133,7 +1188,7 @@ class HotspotAutomationTest {
         elapse(TEST_DELAY)
 
         assertFalse(hotspot.on)
-        assertEquals(HotspotTest.Finished(TestResult.SwitchFailed), automation.test.value)
+        assertEquals(HotspotTest.Finished(TestResult.SwitchFailed(SwitchFailure.NoResponse)), automation.test.value)
     }
 
     @Test
@@ -1144,7 +1199,7 @@ class HotspotAutomationTest {
         automation.startTest()
         elapse(TEST_DELAY)
 
-        assertEquals(HotspotTest.Finished(TestResult.RestoreFailed), automation.test.value)
+        assertEquals(HotspotTest.Finished(TestResult.RestoreFailed(SwitchFailure.NoResponse)), automation.test.value)
     }
 
     @Test
@@ -1185,7 +1240,7 @@ class HotspotAutomationTest {
     @Test
     fun `no test runs while a prerequisite is missing`() = runTest {
         val automation = automation()
-        prerequisites.missing += Prerequisite.HotspotTile
+        prerequisites.missing += Prerequisite.BluetoothPermission
 
         automation.startTest()
         elapse(TEST_DELAY)

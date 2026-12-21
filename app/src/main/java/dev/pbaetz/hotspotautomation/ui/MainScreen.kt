@@ -33,7 +33,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Device
+import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.data.SwitchFailure
 import dev.pbaetz.hotspotautomation.data.Toggle
 import dev.pbaetz.hotspotautomation.domain.HotspotTest
 import dev.pbaetz.hotspotautomation.domain.Prerequisite
@@ -120,9 +122,9 @@ private fun MainContent(uiState: MainUiState, actions: MainScreenActions, modifi
             lastFailedToggle = uiState.lastFailedToggle,
             fixes = PrerequisiteFixes(
                 triggerDeviceName = uiState.triggerDevice?.name,
-                onChooseTriggerDevice = if (devices.isEmpty()) null else ({ sheetOpen = true }),
-                onOpenQuickSettings = actions.onOpenQuickSettings
-            )
+                onChooseTriggerDevice = if (devices.isEmpty()) null else ({ sheetOpen = true })
+            ),
+            onOpenQuickSettings = actions.onOpenQuickSettings
         )
         if (uiState.showAutoTurnOffHint) AutoTurnOffHint(onDismiss = actions.onDismissAutoTurnOffHint)
         TriggerDeviceSection(
@@ -146,7 +148,8 @@ private fun MainContent(uiState: MainUiState, actions: MainScreenActions, modifi
         TestSection(
             test = uiState.test,
             availability = uiState.testAvailability,
-            onStartTest = actions.onStartTest
+            onStartTest = actions.onStartTest,
+            onOpenQuickSettings = actions.onOpenQuickSettings
         )
         NotificationsSection(enabled = uiState.notificationsEnabled, onChange = actions.onToggleNotifications)
         LanguageSection(language = uiState.language, onChooseLanguage = actions.onChooseLanguage)
@@ -216,11 +219,10 @@ private fun BlockedPreview() {
                 status = ShownStatus.Blocked,
                 missingPrerequisites = listOf(
                     Prerequisite.AccessibilityService,
-                    Prerequisite.HotspotTile,
                     Prerequisite.TriggerDevicePaired
                 ),
                 pairedDevices = PairedDevices.Available(listOf(Device("00:00:00:00:00:02", "Headphones"))),
-                test = HotspotTest.Finished(TestResult.SwitchFailed),
+                test = HotspotTest.Finished(TestResult.SwitchFailed(SwitchFailure.AccessibilityServiceNotRunning)),
                 testAvailability = TestAvailability.PrerequisiteMissing
             ),
             actions = MainScreenActions()
@@ -233,7 +235,10 @@ private fun BlockedPreview() {
 private fun LastErrorPreview() {
     HotspotAutomationTheme {
         MainScreen(
-            uiState = previewState.copy(lastFailedToggle = Toggle.TurnOff, test = HotspotTest.Waiting),
+            uiState = previewState.copy(
+                lastFailedToggle = FailedToggle(Toggle.TurnOn, SwitchFailure.TileNotFound),
+                test = HotspotTest.Waiting
+            ),
             actions = MainScreenActions()
         )
     }

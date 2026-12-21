@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.pbaetz.hotspotautomation.R
+import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.Toggle
 import dev.pbaetz.hotspotautomation.domain.Prerequisite
 
@@ -25,8 +26,9 @@ import dev.pbaetz.hotspotautomation.domain.Prerequisite
 fun StatusCard(
     status: ShownStatus,
     missing: List<Prerequisite>,
-    lastFailedToggle: Toggle?,
+    lastFailedToggle: FailedToggle?,
     fixes: PrerequisiteFixes,
+    onOpenQuickSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val (title, explanation) = when (status) {
@@ -60,7 +62,7 @@ fun StatusCard(
                 text = stringResource(explanation),
                 style = MaterialTheme.typography.bodyMedium
             )
-            if (lastFailedToggle != null) FailedToggleNote(lastFailedToggle)
+            if (lastFailedToggle != null) FailedToggleNote(lastFailedToggle, onOpenQuickSettings)
             if (missing.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                 MissingPrerequisites(missing, fixes)
@@ -70,15 +72,17 @@ fun StatusCard(
 }
 
 @Composable
-private fun FailedToggleNote(toggle: Toggle) {
-    val text = when (toggle) {
+private fun FailedToggleNote(failed: FailedToggle, onOpenQuickSettings: () -> Unit, modifier: Modifier = Modifier) {
+    val text = when (failed.toggle) {
         Toggle.TurnOn -> R.string.status_turning_on_failed
         Toggle.TurnOff -> R.string.status_turning_off_failed
     }
-    Text(
-        text = stringResource(text),
-        modifier = Modifier.padding(top = 8.dp),
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodyMedium
-    )
+    Column(modifier = modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(text),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        SwitchFailureNote(failed.reason, onOpenQuickSettings)
+    }
 }

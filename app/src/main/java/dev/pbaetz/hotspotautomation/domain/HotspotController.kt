@@ -11,11 +11,11 @@ interface HotspotController {
     val isOn: Flow<Boolean>
 
     /**
-     * Does nothing if the hotspot is already on. Returns true once the hotspot is observed to be on,
-     * false if that did not happen.
+     * Does nothing if the hotspot is already on. Returns [SwitchResult.Switched] once the hotspot is
+     * observed to be on, or why that did not happen.
      */
-    suspend fun turnOn(): Boolean
+    suspend fun turnOn(): SwitchResult
 
     /** Like [turnOn], for turning it off. */
-    suspend fun turnOff(): Boolean
+    suspend fun turnOff(): SwitchResult
 }

@@ -8,9 +8,6 @@ enum class Prerequisite {
     /** The "Nearby devices" permission, without which the app learns of no Bluetooth connection. */
     BluetoothPermission,
 
-    /** The hotspot tile is among the active Quick Settings tiles, so that it can be tapped. */
-    HotspotTile,
-
     /** A Trigger Device has been chosen. */
     TriggerDeviceChosen,
 

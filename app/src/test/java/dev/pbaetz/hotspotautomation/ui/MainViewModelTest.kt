@@ -127,12 +127,12 @@ class MainViewModelTest {
     @Test
     fun `a missing prerequisite of the phone blocks the Automation and is listed`() = runTest {
         everythingInPlace()
-        prerequisites.missing += Prerequisite.HotspotTile
+        prerequisites.missing += Prerequisite.BluetoothPermission
 
         val state = state(viewModel())
 
         assertEquals(ShownStatus.Blocked, state.status)
-        assertEquals(listOf(Prerequisite.HotspotTile), state.missingPrerequisites)
+        assertEquals(listOf(Prerequisite.BluetoothPermission), state.missingPrerequisites)
     }
 
     @Test
@@ -165,10 +165,14 @@ class MainViewModelTest {
     @Test
     fun `all missing prerequisites are listed in a fixed order`() = runTest {
         repository.triggerDevice.value = null
-        prerequisites.missing += setOf(Prerequisite.HotspotTile, Prerequisite.AccessibilityService)
+        prerequisites.missing += setOf(Prerequisite.BluetoothPermission, Prerequisite.AccessibilityService)
 
         assertEquals(
-            listOf(Prerequisite.AccessibilityService, Prerequisite.HotspotTile, Prerequisite.TriggerDeviceChosen),
+            listOf(
+                Prerequisite.AccessibilityService,
+                Prerequisite.BluetoothPermission,
+                Prerequisite.TriggerDeviceChosen
+            ),
             state(viewModel()).missingPrerequisites
         )
     }

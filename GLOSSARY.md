@@ -29,7 +29,7 @@ The Automation giving up an Owned Hotspot, either because someone else (the user
 _Avoid_: Reset, disown
 
 **Prerequisite**:
-Something the Automation needs in order to work: the accessibility service is enabled, the Bluetooth permission is granted, the hotspot tile is among the active Quick Settings tiles, and a Trigger Device is chosen and still paired. While one is missing, the Trigger Device connecting starts no Session but reports the missing ones.
+Something the Automation needs in order to work, and that the app can check at any time: the accessibility service is enabled, the Bluetooth permission is granted, and a Trigger Device is chosen and still paired. Whether the hotspot tile is among the active Quick Settings tiles only shows when they are open, so a failed switch reports it instead. While one is missing, the Trigger Device connecting starts no Session but reports the missing ones.
 _Avoid_: Requirement, precondition, setup step
 
 **Test**:

@@ -85,18 +85,24 @@ class DefaultDeviceRepository @Inject constructor(
         }
     }
 
-    override val lastFailedToggle: Flow<Toggle?> = dataStore.data
-        .map { preferences -> Toggle.entries.find { it.name == preferences[LAST_FAILED_TOGGLE] } }
+    override val lastFailedToggle: Flow<FailedToggle?> = dataStore.data
+        .map { preferences ->
+            Toggle.entries.find { it.name == preferences[LAST_FAILED_TOGGLE] }?.let { toggle ->
+                // Failures saved before the reason was recorded have none.
+                val reason = SwitchFailure.entries.find { it.name == preferences[LAST_FAILED_TOGGLE_REASON] }
+                FailedToggle(toggle, reason ?: SwitchFailure.NoResponse)
+            }
+        }
         .distinctUntilChanged()
 
-    override suspend fun saveLastFailedToggle(toggle: Toggle?) {
+    override suspend fun saveLastFailedToggle(failed: FailedToggle?) {
         dataStore.edit { preferences ->
-            if (toggle ==
-                null
-            ) {
+            if (failed == null) {
                 preferences.remove(LAST_FAILED_TOGGLE)
+                preferences.remove(LAST_FAILED_TOGGLE_REASON)
             } else {
-                preferences[LAST_FAILED_TOGGLE] = toggle.name
+                preferences[LAST_FAILED_TOGGLE] = failed.toggle.name
+                preferences[LAST_FAILED_TOGGLE_REASON] = failed.reason.name
             }
         }
     }
@@ -111,5 +117,6 @@ class DefaultDeviceRepository @Inject constructor(
         val SESSION_OWNERSHIP = stringPreferencesKey("session_ownership")
         val SESSION_DISCONNECTED_AT_MILLIS = longPreferencesKey("session_disconnected_at_millis")
         val LAST_FAILED_TOGGLE = stringPreferencesKey("last_failed_toggle")
+        val LAST_FAILED_TOGGLE_REASON = stringPreferencesKey("last_failed_toggle_reason")
     }
 }

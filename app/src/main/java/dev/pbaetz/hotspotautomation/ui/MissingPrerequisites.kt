@@ -26,7 +26,6 @@ val Prerequisite.shortName: Int
     get() = when (this) {
         Prerequisite.AccessibilityService -> R.string.prerequisite_accessibility_service
         Prerequisite.BluetoothPermission -> R.string.prerequisite_bluetooth_permission
-        Prerequisite.HotspotTile -> R.string.prerequisite_hotspot_tile
         Prerequisite.TriggerDeviceChosen -> R.string.prerequisite_trigger_device_chosen
         Prerequisite.TriggerDevicePaired -> R.string.prerequisite_trigger_device_paired
     }
@@ -37,8 +36,7 @@ data class PrerequisiteFixes(
     /** The Trigger Device's name, for when it is no longer paired. */
     val triggerDeviceName: String?,
     /** Null if no device can be chosen, because none is paired or Bluetooth is off. */
-    val onChooseTriggerDevice: (() -> Unit)?,
-    val onOpenQuickSettings: () -> Unit
+    val onChooseTriggerDevice: (() -> Unit)?
 )
 
 /** Each missing prerequisite with a short explanation and buttons to the closest matching setting. */
@@ -54,13 +52,6 @@ fun MissingPrerequisites(missing: List<Prerequisite>, fixes: PrerequisiteFixes, 
                     Prerequisite.BluetoothPermission -> BluetoothPermissionRequest()
 
                     Prerequisite.AccessibilityService -> AccessibilityServiceFix()
-
-                    // Only the accessibility service can open Quick Settings.
-                    Prerequisite.HotspotTile -> PrerequisiteFix(
-                        explanation = stringResource(R.string.prerequisite_hotspot_tile_explanation),
-                        action = R.string.prerequisite_hotspot_tile_open,
-                        onAction = fixes.onOpenQuickSettings.takeUnless { Prerequisite.AccessibilityService in missing }
-                    )
 
                     Prerequisite.TriggerDeviceChosen -> TriggerDeviceFix(
                         explanation = stringResource(R.string.prerequisite_trigger_device_chosen_explanation),
@@ -111,24 +102,6 @@ private fun TriggerDeviceFix(explanation: String, onChooseTriggerDevice: (() -> 
         }
         OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
             Text(stringResource(R.string.open_bluetooth_settings))
-        }
-    }
-}
-
-/** Shows the button only if [onAction] is given. */
-@Composable
-private fun PrerequisiteFix(
-    explanation: String,
-    @StringRes action: Int,
-    onAction: (() -> Unit)?,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(explanation, style = MaterialTheme.typography.bodyMedium)
-        if (onAction != null) {
-            Button(onClick = onAction) {
-                Text(stringResource(action))
-            }
         }
     }
 }

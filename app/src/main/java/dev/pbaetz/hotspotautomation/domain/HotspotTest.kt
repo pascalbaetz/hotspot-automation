@@ -1,5 +1,7 @@
 package dev.pbaetz.hotspotautomation.domain
 
+import dev.pbaetz.hotspotautomation.data.SwitchFailure
+
 /**
  * A trial run, started by the user, of switching the hotspot, to see whether that still works: after a delay that
  * leaves time to lock the phone, it switches the hotspot to the opposite state and back.
@@ -17,16 +19,16 @@ sealed interface HotspotTest {
     data class Finished(val result: TestResult) : HotspotTest
 }
 
-enum class TestResult {
+sealed interface TestResult {
     /** The hotspot was switched and is back in its original state. */
-    Passed,
+    data object Passed : TestResult
 
-    /** The hotspot could not be switched. It is in its original state. */
-    SwitchFailed,
+    /** The hotspot could not be switched, for [reason]. It is in its original state. */
+    data class SwitchFailed(val reason: SwitchFailure) : TestResult
 
-    /** The hotspot was switched, but could not be switched back. */
-    RestoreFailed,
+    /** The hotspot was switched, but could not be switched back, for [reason]. */
+    data class RestoreFailed(val reason: SwitchFailure) : TestResult
 
     /** The Trigger Device connected before the test began, and the Session took precedence. */
-    Cancelled
+    data object Cancelled : TestResult
 }

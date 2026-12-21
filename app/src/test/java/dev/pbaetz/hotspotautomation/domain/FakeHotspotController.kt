@@ -1,5 +1,6 @@
 package dev.pbaetz.hotspotautomation.domain
 
+import dev.pbaetz.hotspotautomation.data.SwitchFailure
 import dev.pbaetz.hotspotautomation.data.Toggle
 import kotlin.time.Duration
 import kotlinx.coroutines.delay
@@ -25,26 +26,29 @@ class FakeHotspotController : HotspotController {
     /** How many of the next calls to [turnOn] and [turnOff] fail, leaving the hotspot as it is. */
     var failures = 0
 
+    /** Why they fail. */
+    var failureReason = SwitchFailure.NoResponse
+
     /** Every call to [turnOn] and [turnOff], in order. */
     val attempts = mutableListOf<Toggle>()
 
-    override suspend fun turnOn(): Boolean {
+    override suspend fun turnOn(): SwitchResult {
         delay(switchDuration)
         attempts += Toggle.TurnOn
-        if (fails()) return false
+        if (fails()) return SwitchResult.Failed(failureReason)
         if (!on) {
             on = true
             whileTurningOn()
         }
-        return true
+        return SwitchResult.Switched
     }
 
-    override suspend fun turnOff(): Boolean {
+    override suspend fun turnOff(): SwitchResult {
         delay(switchDuration)
         attempts += Toggle.TurnOff
-        if (fails()) return false
+        if (fails()) return SwitchResult.Failed(failureReason)
         on = false
-        return true
+        return SwitchResult.Switched
     }
 
     private fun fails() = (failures > 0).also { if (it) failures-- }

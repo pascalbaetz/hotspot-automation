@@ -54,9 +54,7 @@
     <string name="prerequisite_accessibility_service_explanation">The app switches the hotspot through an accessibility service. Turn on Hotspot Automation under Accessibility. If Android greys it out, first allow restricted settings in the app settings, in the ⋮ menu.</string>
     <string name="prerequisite_accessibility_service_open">Open accessibility settings</string>
     <string name="prerequisite_bluetooth_permission">“Nearby devices” permission</string>
-    <string name="prerequisite_hotspot_tile">Hotspot tile</string>
-    <string name="prerequisite_hotspot_tile_explanation">The app taps the hotspot tile in Quick Settings. Open Quick Settings, tap the pencil and drag Hotspot to the active tiles.</string>
-    <string name="prerequisite_hotspot_tile_open">Open Quick Settings</string>
+    <string name="open_quick_settings">Open Quick Settings</string>
     <string name="prerequisite_trigger_device_chosen">Trigger Device</string>
     <string name="prerequisite_trigger_device_chosen_explanation">Choose the device whose Bluetooth connection turns the hotspot on.</string>
     <string name="prerequisite_trigger_device_paired">Paired Trigger Device</string>
@@ -72,7 +70,10 @@
     <string name="test_waiting">Starts in 10 seconds. You can lock the phone now.</string>
     <string name="test_running">Testing…</string>
     <string name="test_passed">Passed: the app switched the hotspot and switched it back.</string>
-    <string name="test_switch_failed">Failed: the app could not switch the hotspot. Make sure that the hotspot tile is among the active Quick Settings tiles.</string>
+    <string name="test_switch_failed">Failed: the app could not switch the hotspot.</string>
     <string name="test_restore_failed">Failed: the app switched the hotspot, but could not switch it back. Check whether it is on or off as you want it.</string>
     <string name="test_cancelled">Cancelled, because the Trigger Device connected.</string>
+    <string name="switch_failure_accessibility_service">The accessibility service was not running.</string>
+    <string name="switch_failure_tile_not_found">The hotspot tile is not among the active Quick Settings tiles. Open Quick Settings, tap the pencil and drag Hotspot to the active tiles.</string>
+    <string name="switch_failure_no_response">The hotspot did not switch in time.</string>
 </resources>

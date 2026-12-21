@@ -16,8 +16,10 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pbaetz.hotspotautomation.MainActivity
 import dev.pbaetz.hotspotautomation.R
+import dev.pbaetz.hotspotautomation.data.SwitchFailure
 import dev.pbaetz.hotspotautomation.domain.Notifier
 import dev.pbaetz.hotspotautomation.domain.Prerequisite
+import dev.pbaetz.hotspotautomation.ui.explanation
 import dev.pbaetz.hotspotautomation.ui.shortName
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,14 +39,14 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
     override fun hotspotTurnedOff() =
         showHotspot(R.drawable.ic_notification_hotspot_off, R.string.notification_hotspot_off)
 
-    override fun turningOnFailed() = showFailure(
+    override fun turningOnFailed(reason: SwitchFailure) = showFailure(
         R.string.notification_turning_on_failed,
-        context.getString(R.string.notification_turning_on_failed_text)
+        withReason(reason, R.string.notification_turning_on_failed_text)
     )
 
-    override fun turningOffFailed() = showFailure(
+    override fun turningOffFailed(reason: SwitchFailure) = showFailure(
         R.string.notification_turning_off_failed,
-        context.getString(R.string.notification_turning_off_failed_text)
+        withReason(reason, R.string.notification_turning_off_failed_text)
     )
 
     override fun prerequisitesMissing(missing: Set<Prerequisite>) = showFailure(
@@ -57,6 +59,10 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
 
     // Needs no permission. Should the user have removed the notification already, it does nothing.
     override fun dismissFailure() = manager.cancel(FAILURE_NOTIFICATION_ID)
+
+    /** Puts the reason first, because it tells the user what to fix. */
+    private fun withReason(reason: SwitchFailure, @StringRes text: Int) =
+        context.getString(reason.explanation) + " " + context.getString(text)
 
     private fun showHotspot(@DrawableRes icon: Int, @StringRes title: Int) {
         // Created every time, so that the channel's name follows the app language. Low importance on

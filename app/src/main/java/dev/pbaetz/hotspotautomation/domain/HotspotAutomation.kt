@@ -1,6 +1,7 @@
 package dev.pbaetz.hotspotautomation.domain
 
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
+import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.HotspotOwnership
 import dev.pbaetz.hotspotautomation.data.SessionRecord
 import dev.pbaetz.hotspotautomation.data.Toggle
@@ -73,7 +74,7 @@ class HotspotAutomation(
         }.stateIn(scope, SharingStarted.Eagerly, false)
 
     /** What the Automation last failed to do with the hotspot, until turning it on or off works again. */
-    val lastFailedToggle: Flow<Toggle?> = deviceRepository.lastFailedToggle
+    val lastFailedToggle: Flow<FailedToggle?> = deviceRepository.lastFailedToggle
 
     /** The running Session as it is persisted, or null if there is none. */
     private var session: SessionRecord? = null
@@ -153,11 +154,12 @@ class HotspotAutomation(
         mutableTest.value = HotspotTest.Running
         val original = hotspot.isOn.first()
         val switched = switchTo(!original)
+        // Does nothing if the hotspot is still in its original state.
         val restored = switchTo(original)
         mutableTest.value = HotspotTest.Finished(
             when {
-                !restored -> TestResult.RestoreFailed
-                !switched -> TestResult.SwitchFailed
+                restored is SwitchResult.Failed -> TestResult.RestoreFailed(restored.reason)
+                switched is SwitchResult.Failed -> TestResult.SwitchFailed(switched.reason)
                 else -> TestResult.Passed
             }
         )
@@ -238,14 +240,15 @@ class HotspotAutomation(
         // Known and accepted: turnOn also succeeds if someone else turns the hotspot on while Quick
         // Settings opens. The Automation then owns a hotspot it did not turn on and notifies about it.
         // The window is about a second, so telling the two apart in HotspotController is not worth it.
-        if (hotspot.turnOn()) {
+        val result = hotspot.turnOn()
+        if (result == SwitchResult.Switched) {
             ownership = watch
             updateOwnership(HotspotOwnership.Owned)
-            report(Toggle.TurnOn, succeeded = true)
+            report(Toggle.TurnOn, result)
         } else {
             watch.cancel()
             if (secondAttempt) {
-                report(Toggle.TurnOn, succeeded = false)
+                report(Toggle.TurnOn, result)
             } else {
                 retry.start(RETRY_DELAY) { if (!hotspot.isOn.first()) takeOwnership(secondAttempt = true) }
             }
@@ -257,11 +260,10 @@ class HotspotAutomation(
      * someone else has switched the hotspot in the meantime. Reports an error after the second failure.
      */
     private suspend fun turnOff(secondAttempt: Boolean = false) {
+        val result = hotspot.turnOff()
         when {
             // Like turnOn, it may notify about a turn-off by someone else in the same moment.
-            hotspot.turnOff() -> report(Toggle.TurnOff, succeeded = true)
-
-            secondAttempt -> report(Toggle.TurnOff, succeeded = false)
+            result == SwitchResult.Switched || secondAttempt -> report(Toggle.TurnOff, result)
 
             else -> {
                 // A turn-off by someone else, even if followed by a turn-on, means the hotspot is
@@ -324,16 +326,17 @@ class HotspotAutomation(
      * Notifies about the outcome of [toggle]. A failure is kept as the last one until a toggle works
      * again, also if the user has turned notifications off. Then its notification goes as well.
      */
-    private suspend fun report(toggle: Toggle, succeeded: Boolean) {
+    private suspend fun report(toggle: Toggle, result: SwitchResult) {
+        val failure = (result as? SwitchResult.Failed)?.reason
         // Also with notifications turned off: a notification from before would otherwise stay.
-        if (succeeded && deviceRepository.lastFailedToggle.first() != null) notifier.dismissFailure()
-        deviceRepository.saveLastFailedToggle(if (succeeded) null else toggle)
-        notify(
+        if (failure == null && deviceRepository.lastFailedToggle.first() != null) notifier.dismissFailure()
+        deviceRepository.saveLastFailedToggle(failure?.let { FailedToggle(toggle, it) })
+        notify {
             when (toggle) {
-                Toggle.TurnOn -> if (succeeded) Notifier::hotspotTurnedOn else Notifier::turningOnFailed
-                Toggle.TurnOff -> if (succeeded) Notifier::hotspotTurnedOff else Notifier::turningOffFailed
+                Toggle.TurnOn -> if (failure == null) hotspotTurnedOn() else turningOnFailed(failure)
+                Toggle.TurnOff -> if (failure == null) hotspotTurnedOff() else turningOffFailed(failure)
             }
-        )
+        }
     }
 
     /** Only if the user has not turned notifications off. */

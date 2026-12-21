@@ -27,6 +27,7 @@ fun TestSection(
     test: HotspotTest,
     availability: TestAvailability,
     onStartTest: () -> Unit,
+    onOpenQuickSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
@@ -48,18 +49,18 @@ fun TestSection(
 
                 HotspotTest.Running -> Note(R.string.test_running)
 
-                is HotspotTest.Finished -> when (test.result) {
+                is HotspotTest.Finished -> when (val result = test.result) {
                     TestResult.Passed -> Note(R.string.test_passed, color = MaterialTheme.colorScheme.primary)
 
-                    TestResult.SwitchFailed -> Note(
-                        R.string.test_switch_failed,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    is TestResult.SwitchFailed -> {
+                        Note(R.string.test_switch_failed, color = MaterialTheme.colorScheme.error)
+                        SwitchFailureNote(result.reason, onOpenQuickSettings)
+                    }
 
-                    TestResult.RestoreFailed -> Note(
-                        R.string.test_restore_failed,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    is TestResult.RestoreFailed -> {
+                        Note(R.string.test_restore_failed, color = MaterialTheme.colorScheme.error)
+                        SwitchFailureNote(result.reason, onOpenQuickSettings)
+                    }
 
                     TestResult.Cancelled -> Note(R.string.test_cancelled)
                 }
