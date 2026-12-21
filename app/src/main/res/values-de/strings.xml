@@ -32,8 +32,15 @@
     <string name="notification_hotspot_on">Hotspot eingeschaltet</string>
     <string name="notification_hotspot_off">Hotspot ausgeschaltet</string>
     <string name="notifications_title">Benachrichtigungen</string>
-    <string name="notifications_explanation">Eine lautlose Benachrichtigung sagt dir, wenn die App den Hotspot ein- oder ausgeschaltet hat.</string>
+    <string name="notifications_explanation">Eine lautlose Benachrichtigung sagt dir, wenn die App den Hotspot ein- oder ausgeschaltet hat. Klappt das auch beim zweiten Versuch nicht, macht eine deutliche Benachrichtigung darauf aufmerksam.</string>
     <string name="notifications_blocked">Android blockiert die Benachrichtigungen der App. Die Automatik funktioniert trotzdem, kann dir aber nicht sagen, was sie getan hat.</string>
     <string name="notifications_allow">Benachrichtigungen erlauben</string>
     <string name="notifications_open_settings">Benachrichtigungseinstellungen öffnen</string>
+    <string name="notification_channel_failure">Hotspot konnte nicht geschaltet werden</string>
+    <string name="notification_turning_on_failed">Hotspot konnte nicht eingeschaltet werden</string>
+    <string name="notification_turning_on_failed_text">Die App hat es zweimal versucht. In der nächsten Sitzung versucht sie es wieder.</string>
+    <string name="notification_turning_off_failed">Hotspot konnte nicht ausgeschaltet werden</string>
+    <string name="notification_turning_off_failed_text">Die App hat es zweimal versucht. Der Hotspot ist vielleicht noch an, schalte ihn also selbst aus.</string>
+    <string name="status_turning_on_failed">Zuletzt konnte die App den Hotspot nicht einschalten, auch nicht beim zweiten Versuch.</string>
+    <string name="status_turning_off_failed">Zuletzt konnte die App den Hotspot nicht ausschalten, auch nicht beim zweiten Versuch. Er ist vielleicht noch an.</string>
 </resources>

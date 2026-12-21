@@ -1,5 +1,6 @@
 package dev.pbaetz.hotspotautomation.domain
 
+import dev.pbaetz.hotspotautomation.data.Toggle
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /** Reaches the requested state at once. Like the real one, it reports every change, however fast. */
@@ -16,7 +17,15 @@ class FakeHotspotController : HotspotController {
     /** Runs after the hotspot has come on, before [turnOn] returns. */
     var whileTurningOn: () -> Unit = {}
 
+    /** How many of the next calls to [turnOn] and [turnOff] fail, leaving the hotspot as it is. */
+    var failures = 0
+
+    /** Every call to [turnOn] and [turnOff], in order. */
+    val attempts = mutableListOf<Toggle>()
+
     override suspend fun turnOn(): Boolean {
+        attempts += Toggle.TurnOn
+        if (fails()) return false
         if (!on) {
             on = true
             whileTurningOn()
@@ -25,9 +34,13 @@ class FakeHotspotController : HotspotController {
     }
 
     override suspend fun turnOff(): Boolean {
+        attempts += Toggle.TurnOff
+        if (fails()) return false
         on = false
         return true
     }
+
+    private fun fails() = (failures > 0).also { if (it) failures-- }
 
     private companion object {
         const val BUFFER = 64

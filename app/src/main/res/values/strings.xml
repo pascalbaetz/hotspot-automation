@@ -36,8 +36,15 @@
     <string name="notification_hotspot_on">Hotspot turned on</string>
     <string name="notification_hotspot_off">Hotspot turned off</string>
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_explanation">A silent notification tells you when the app has turned the hotspot on or off.</string>
+    <string name="notifications_explanation">A silent notification tells you when the app has turned the hotspot on or off. If that fails even at the second attempt, a noticeable notification alerts you.</string>
     <string name="notifications_blocked">Android blocks the app\'s notifications. The Automation still works, but it cannot tell you what it has done.</string>
     <string name="notifications_allow">Allow notifications</string>
     <string name="notifications_open_settings">Open notification settings</string>
+    <string name="notification_channel_failure">Hotspot could not be switched</string>
+    <string name="notification_turning_on_failed">Hotspot could not be turned on</string>
+    <string name="notification_turning_on_failed_text">The app tried twice. It tries again in the next Session.</string>
+    <string name="notification_turning_off_failed">Hotspot could not be turned off</string>
+    <string name="notification_turning_off_failed_text">The app tried twice. The hotspot may still be on, so turn it off yourself.</string>
+    <string name="status_turning_on_failed">Last time, the app could not turn the hotspot on, not even at the second attempt.</string>
+    <string name="status_turning_off_failed">Last time, the app could not turn the hotspot off, not even at the second attempt. It may still be on.</string>
 </resources>

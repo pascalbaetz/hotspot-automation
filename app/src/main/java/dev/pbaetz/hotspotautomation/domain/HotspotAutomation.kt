@@ -3,18 +3,21 @@ package dev.pbaetz.hotspotautomation.domain
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
 import dev.pbaetz.hotspotautomation.data.HotspotOwnership
 import dev.pbaetz.hotspotautomation.data.SessionRecord
+import dev.pbaetz.hotspotautomation.data.Toggle
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,18 +42,29 @@ class HotspotAutomation(
     private val mutableStatus = MutableStateFlow<AutomationStatus>(AutomationStatus.NoSession)
     val status: StateFlow<AutomationStatus> = mutableStatus.asStateFlow()
 
-    private val mutableGracePeriodRunning = MutableStateFlow(false)
-
-    /** Whether the Trigger Device has disconnected and the Session ends unless it reconnects. */
-    val gracePeriodRunning: StateFlow<Boolean> = mutableGracePeriodRunning.asStateFlow()
-
     /** Handles one event at a time, so that each one sees the state the previous one left. */
     private val mutex = Mutex()
+
+    /** Ends the Session once the Trigger Device has stayed disconnected for the whole Grace Period. */
+    private val gracePeriod = LockedTimer(scope, mutex)
+
+    /** The second attempt to turn the hotspot on or off, while it waits for [RETRY_DELAY]. */
+    private val retry = LockedTimer(scope, mutex)
+
+    /** Whether the Trigger Device has disconnected and the Session ends unless it reconnects. */
+    val gracePeriodRunning: StateFlow<Boolean> = gracePeriod.running
+
+    /** Whether a timer is running that must fire on time: the Grace Period, or a second attempt. */
+    val keepAwake: StateFlow<Boolean> = combine(gracePeriod.running, retry.running) { gracePeriod, retry ->
+        gracePeriod || retry
+    }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** What the Automation last failed to do with the hotspot, until turning it on or off works again. */
+    val lastFailedToggle: Flow<Toggle?> = deviceRepository.lastFailedToggle
 
     /** The running Session as it is persisted, or null if there is none. */
     private var session: SessionRecord? = null
     private var enabled = true
-    private var gracePeriod: Job? = null
 
     /**
      * Runs while the Automation owns the hotspot, and completes as soon as the hotspot goes off: a
@@ -84,7 +98,7 @@ class HotspotAutomation(
                 val disconnectedAt = current.disconnectedAt
                 if (disconnectedAt == null || !gracePeriodOver(disconnectedAt)) {
                     // A reconnect within the Grace Period continues the Session.
-                    stopGracePeriod()
+                    gracePeriod.cancel()
                     if (disconnectedAt != null) save(current.copy(disconnectedAt = null))
                     return
                 }
@@ -147,12 +161,18 @@ class HotspotAutomation(
     }
 
     private suspend fun startSession(address: String) {
+        // A pending second attempt to turn the hotspot off would undo the new Session.
+        retry.cancel()
         mutableStatus.value = AutomationStatus.InSession
         save(SessionRecord(clock.bootCount(), address, HotspotOwnership.NotOwned, disconnectedAt = null))
         if (!hotspot.isOn.first()) takeOwnership()
     }
 
-    private suspend fun takeOwnership() {
+    /**
+     * Tries once more after [RETRY_DELAY] if the first attempt fails, unless the hotspot has come on in
+     * the meantime. Reports an error after the second failure.
+     */
+    private suspend fun takeOwnership(secondAttempt: Boolean = false) {
         val watch = watchForRelease(waitForOnFirst = true)
         // Saved only once the hotspot is on. Should the process die in between, the hotspot stays on
         // rather than a hotspot turned on by someone else being turned off.
@@ -162,9 +182,35 @@ class HotspotAutomation(
         if (hotspot.turnOn()) {
             ownership = watch
             updateOwnership(HotspotOwnership.Owned)
-            notify(Notifier::hotspotTurnedOn)
+            report(Toggle.TurnOn, succeeded = true)
         } else {
             watch.cancel()
+            if (secondAttempt) {
+                report(Toggle.TurnOn, succeeded = false)
+            } else {
+                retry.start(RETRY_DELAY) { if (!hotspot.isOn.first()) takeOwnership(secondAttempt = true) }
+            }
+        }
+    }
+
+    /**
+     * Turns an Owned Hotspot off. Tries once more after [RETRY_DELAY] if the first attempt fails, unless
+     * someone else has switched the hotspot in the meantime. Reports an error after the second failure.
+     */
+    private suspend fun turnOff(secondAttempt: Boolean = false) {
+        when {
+            // Like turnOn, it may notify about a turn-off by someone else in the same moment.
+            hotspot.turnOff() -> report(Toggle.TurnOff, succeeded = true)
+
+            secondAttempt -> report(Toggle.TurnOff, succeeded = false)
+
+            else -> {
+                // A turn-off by someone else, even if followed by a turn-on, means the hotspot is
+                // no longer the one the Automation turned on.
+                val untouched = scope.launch(start = CoroutineStart.UNDISPATCHED) { hotspot.isOn.first { on -> !on } }
+                retry.start(RETRY_DELAY) { if (untouched.isActive) turnOff(secondAttempt = true) }
+                    .invokeOnCompletion { untouched.cancel() }
+            }
         }
     }
 
@@ -195,38 +241,40 @@ class HotspotAutomation(
     }
 
     private fun startGracePeriod(disconnectedAt: Duration) {
-        mutableGracePeriodRunning.value = true
-        gracePeriod = scope.launch {
-            delay(GRACE_PERIOD - (clock.sinceBoot() - disconnectedAt))
-            mutex.withLock {
-                // So that ending the Session does not cancel this very coroutine.
-                gracePeriod = null
-                endSession()
-            }
-        }
-    }
-
-    private fun stopGracePeriod() {
-        gracePeriod?.cancel()
-        gracePeriod = null
-        mutableGracePeriodRunning.value = false
+        gracePeriod.start(GRACE_PERIOD - (clock.sinceBoot() - disconnectedAt)) { endSession() }
     }
 
     private fun gracePeriodOver(disconnectedAt: Duration) = clock.sinceBoot() - disconnectedAt >= GRACE_PERIOD
 
     /** Turns an Owned Hotspot off. */
     private suspend fun endSession() {
+        retry.cancel()
         ownership?.let { watch ->
             if (watch.isActive) {
                 watch.cancel()
-                // Like turnOn, it may notify about a turn-off by someone else in the same moment.
-                if (hotspot.turnOff()) notify(Notifier::hotspotTurnedOff)
+                turnOff()
             }
         }
         ownership = null
-        stopGracePeriod()
+        gracePeriod.cancel()
         save(null)
         mutableStatus.value = idleStatus()
+    }
+
+    /**
+     * Notifies about the outcome of [toggle]. A failure is kept as the last one until a toggle works
+     * again, also if the user has turned notifications off. Then its notification goes as well.
+     */
+    private suspend fun report(toggle: Toggle, succeeded: Boolean) {
+        // Also with notifications turned off: a notification from before would otherwise stay.
+        if (succeeded && deviceRepository.lastFailedToggle.first() != null) notifier.dismissFailure()
+        deviceRepository.saveLastFailedToggle(if (succeeded) null else toggle)
+        notify(
+            when (toggle) {
+                Toggle.TurnOn -> if (succeeded) Notifier::hotspotTurnedOn else Notifier::turningOnFailed
+                Toggle.TurnOff -> if (succeeded) Notifier::hotspotTurnedOff else Notifier::turningOffFailed
+            }
+        )
     }
 
     /** Only if the user has not turned notifications off. */
@@ -247,5 +295,8 @@ class HotspotAutomation(
 
     companion object {
         val GRACE_PERIOD = 30.seconds
+
+        /** How long to wait before trying a failed turn-on or turn-off once more. */
+        val RETRY_DELAY = 5.seconds
     }
 }
