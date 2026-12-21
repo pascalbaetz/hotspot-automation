@@ -3,9 +3,13 @@
 Run these from the repo root and fix what they report:
 
 1. `./gradlew spotlessApply` formats Kotlin and `*.gradle.kts` files. It fails on violations it cannot fix.
-2. `./gradlew spotlessCheck detekt lint assembleDebug` must pass.
+2. `./gradlew spotlessCheck detekt lint testDebugUnitTest assembleDebug` must pass. CI runs the same checks plus `assembleRelease`.
 
 Formatting rules (ktlint and compose-rules) are configured in `.editorconfig`, detekt in `config/detekt/detekt.yml`. Fix detekt findings or adjust the rule there with a reason; do not add a baseline file.
+
+## Pinned versions
+
+When you hold a dependency in `gradle/libs.versions.toml` back on purpose, add a comment there that says why, and add it to the `pinned` group in `.github/dependabot.yml`.
 
 ## Agent skills
 

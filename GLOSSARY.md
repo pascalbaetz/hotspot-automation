@@ -25,7 +25,7 @@ A hotspot that the Automation turned on and that has been on ever since. Only an
 _Avoid_: Our hotspot, active hotspot
 
 **Release**:
-The Automation giving up an Owned Hotspot, either because someone else (the user or Android itself) turned it off, or because the user paused the Automation or chose a different Trigger Device. After a Release, the Automation leaves the hotspot alone until the next Session.
+The Automation giving up an Owned Hotspot, either because someone else (the user or Android itself) turned it off, or because the user paused the Automation or chose a different Trigger Device. After a Release, the Automation leaves the hotspot alone until the next Session. Not to be confused with a GitHub-Release, a published version of the app.
 _Avoid_: Reset, disown
 
 **Prerequisite**:

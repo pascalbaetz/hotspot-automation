@@ -1,0 +1,36 @@
+<img src="docs/assets/hotspot-logo.svg" alt="" width="96" align="right">
+
+# Hotspot Automation
+
+[![CI](https://github.com/pascalbaetz/hotspot-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/pascalbaetz/hotspot-automation/actions/workflows/ci.yml)
+
+An Android app that turns the phone's Wi-Fi hotspot on while a chosen Bluetooth device is connected, for example your car, and off again afterwards. It also works while the phone is locked in your pocket.
+
+The app leaves a hotspot alone that it did not turn on itself, and once you turn the hotspot off yourself, it leaves it alone until the next Session. The exact rules are in the [glossary](GLOSSARY.md), the full specification is [issue #1](https://github.com/pascalbaetz/hotspot-automation/issues/1).
+
+## Before you install
+
+- **Android 16 or newer.** The app has only been tested on a Pixel 10 Pro with Android 17. It switches the hotspot by tapping the tile in Quick Settings, so it depends on how the phone's maker built Quick Settings and may not work on other phones.
+- **The screen turns on briefly** each time the app switches the hotspot, and Quick Settings opens for a few seconds.
+- **The hotspot tile works on the lock screen.** The app needs that, so anyone holding your locked phone can switch the hotspot too.
+
+Why it works this way, and what else follows from it, is in [ADR 0001](docs/adr/0001-toggle-hotspot-through-accessibility.md).
+
+## Install
+
+1. Download `hotspot-automation-vX.Y.Z.apk` from the [latest GitHub-Release](https://github.com/pascalbaetz/hotspot-automation/releases/latest) and install it. To get updates automatically, add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) instead.
+2. Open the app. It lists what is still missing and takes you to the right settings. Because the app does not come from an app store, Android may grey out its accessibility service until you allow restricted settings; the app explains how.
+
+The app is not on Google Play, which restricts accessibility services to approved uses.
+
+## Privacy
+
+The app has no internet permission. Nothing leaves the phone, except in Android's own backup.
+
+## Development
+
+Build with `./gradlew assembleDebug`. The checks to run before committing are in [AGENTS.md](AGENTS.md). Domain language is in [GLOSSARY.md](GLOSSARY.md), architecture decisions are in [docs/adr](docs/adr).
+
+## License
+
+[MIT](LICENSE). The search and dropdown icons are [Material Symbols](https://github.com/google/material-design-icons) (Apache License 2.0). The files in [docs/agents](docs/agents) are based on [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).
