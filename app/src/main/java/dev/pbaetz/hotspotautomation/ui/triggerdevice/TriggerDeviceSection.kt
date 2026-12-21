@@ -11,10 +11,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -27,19 +23,20 @@ import dev.pbaetz.hotspotautomation.data.Device
 
 /**
  * Shows the Trigger Device. Tapping it opens a sheet to choose one of the [devices], unless there
- * are none.
+ * are none. The sheet's state is hoisted, so that the status can open it as well.
  */
 @Composable
 fun TriggerDeviceSection(
     triggerDevice: Device?,
     devices: List<Device>,
+    sheetOpen: Boolean,
+    onSheetOpenChange: (Boolean) -> Unit,
     onChooseDevice: (Device) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var sheetOpen by rememberSaveable { mutableStateOf(false) }
     TriggerDeviceCard(
         triggerDevice = triggerDevice,
-        onClick = if (devices.isEmpty()) null else ({ sheetOpen = true }),
+        onClick = if (devices.isEmpty()) null else ({ onSheetOpenChange(true) }),
         modifier = modifier
     )
     if (sheetOpen && devices.isNotEmpty()) {
@@ -47,7 +44,7 @@ fun TriggerDeviceSection(
             triggerDevice = triggerDevice,
             devices = devices,
             onChooseDevice = onChooseDevice,
-            onDismiss = { sheetOpen = false }
+            onDismiss = { onSheetOpenChange(false) }
         )
     }
 }

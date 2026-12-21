@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
 import dagger.hilt.android.AndroidEntryPoint
+import dev.pbaetz.hotspotautomation.data.SwitchFailure
+import dev.pbaetz.hotspotautomation.domain.SwitchResult
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -47,15 +49,21 @@ class HotspotAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     /**
-     * Taps the hotspot tile once, unless [tapNeeded] says otherwise just before the tap, and returns
-     * whether [awaitResult] completed in time. Runs on the main thread.
+     * Taps the hotspot tile once, unless [tapNeeded] says otherwise just before the tap, and waits for
+     * [awaitResult] to complete. Runs on the main thread.
      */
-    internal suspend fun tapHotspotTile(tapNeeded: () -> Boolean, awaitResult: suspend () -> Unit): Boolean {
+    internal suspend fun tapHotspotTile(tapNeeded: () -> Boolean, awaitResult: suspend () -> Unit): SwitchResult {
         val screenWasOn = power.isInteractive
         return try {
-            (screenWasOn || wakeScreen()) &&
-                quickSettings.tapHotspotTile(tapNeeded) &&
-                withTimeoutOrNull(RESULT_TIMEOUT) { awaitResult() } != null
+            val tap = if (screenWasOn || wakeScreen()) quickSettings.tapHotspotTile(tapNeeded) else TileTap.Failed
+            when {
+                tap == TileTap.TileNotFound -> SwitchResult.Failed(SwitchFailure.TileNotFound)
+
+                tap == TileTap.Done && withTimeoutOrNull(RESULT_TIMEOUT) { awaitResult() } != null ->
+                    SwitchResult.Switched
+
+                else -> SwitchResult.Failed(SwitchFailure.NoResponse)
+            }
         } finally {
             withContext(NonCancellable) { quickSettings.close() }
             if (screenLock.isHeld) screenLock.release()

@@ -8,7 +8,10 @@ import dev.pbaetz.hotspotautomation.domain.FakeDeviceConnections
 import dev.pbaetz.hotspotautomation.domain.FakeHotspotController
 import dev.pbaetz.hotspotautomation.domain.FakeNotifier
 import dev.pbaetz.hotspotautomation.domain.FakePhoneClock
+import dev.pbaetz.hotspotautomation.domain.FakePrerequisites
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
+import dev.pbaetz.hotspotautomation.domain.HotspotTest
+import dev.pbaetz.hotspotautomation.domain.Prerequisite
 import dev.pbaetz.hotspotautomation.language.AppLanguage
 import dev.pbaetz.hotspotautomation.language.AppLanguageSetting
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -32,6 +36,8 @@ class MainViewModelTest {
     private val repository = FakeDeviceRepository()
     private val languageSetting = FakeAppLanguageSetting()
     private val hints = FakeHintRepository()
+    private val prerequisites = FakePrerequisites()
+    private val hotspot = FakeHotspotController()
 
     @Before
     fun setUp() {
@@ -108,19 +114,182 @@ class MainViewModelTest {
         assertFalse(autoTurnOffHintShown(viewModel()))
     }
 
+    @Test
+    fun `with everything in place, the Automation is ready`() = runTest {
+        everythingInPlace()
+
+        val state = state(viewModel())
+
+        assertEquals(ShownStatus.Ready, state.status)
+        assertEquals(emptyList<Prerequisite>(), state.missingPrerequisites)
+    }
+
+    @Test
+    fun `a missing prerequisite of the phone blocks the Automation and is listed`() = runTest {
+        everythingInPlace()
+        prerequisites.missing += Prerequisite.BluetoothPermission
+
+        val state = state(viewModel())
+
+        assertEquals(ShownStatus.Blocked, state.status)
+        assertEquals(listOf(Prerequisite.BluetoothPermission), state.missingPrerequisites)
+    }
+
+    @Test
+    fun `without a Trigger Device, the Automation is blocked`() = runTest {
+        everythingInPlace()
+        repository.triggerDevice.value = null
+
+        val state = state(viewModel())
+
+        assertEquals(ShownStatus.Blocked, state.status)
+        assertEquals(listOf(Prerequisite.TriggerDeviceChosen), state.missingPrerequisites)
+    }
+
+    @Test
+    fun `a Trigger Device that is no longer paired is reported`() = runTest {
+        everythingInPlace()
+        repository.pairedDevices.value = PairedDevices.Available(listOf(Device("02", "Headphones")))
+
+        assertEquals(listOf(Prerequisite.TriggerDevicePaired), state(viewModel()).missingPrerequisites)
+    }
+
+    @Test
+    fun `while Bluetooth is off, the Trigger Device is not reported as unpaired`() = runTest {
+        everythingInPlace()
+        repository.pairedDevices.value = PairedDevices.BluetoothOff
+
+        assertEquals(ShownStatus.Ready, state(viewModel()).status)
+    }
+
+    @Test
+    fun `all missing prerequisites are listed in a fixed order`() = runTest {
+        repository.triggerDevice.value = null
+        prerequisites.missing += setOf(Prerequisite.BluetoothPermission, Prerequisite.AccessibilityService)
+
+        assertEquals(
+            listOf(
+                Prerequisite.AccessibilityService,
+                Prerequisite.BluetoothPermission,
+                Prerequisite.TriggerDeviceChosen
+            ),
+            state(viewModel()).missingPrerequisites
+        )
+    }
+
+    @Test
+    fun `a paused Automation shows as paused, and still lists what is missing`() = runTest {
+        everythingInPlace()
+        repository.automationEnabled.value = false
+        prerequisites.missing += Prerequisite.AccessibilityService
+
+        val state = state(viewModel())
+
+        assertEquals(ShownStatus.Paused, state.status)
+        assertEquals(listOf(Prerequisite.AccessibilityService), state.missingPrerequisites)
+    }
+
+    @Test
+    fun `a running Session shows as such`() = runTest {
+        everythingInPlace()
+        val viewModel = viewModel()
+
+        automation.onDeviceConnected(CAR.address)
+
+        assertEquals(ShownStatus.InSession, state(viewModel).status)
+    }
+
+    @Test
+    fun `a prerequisite fixed in Android's settings is no longer shown after a refresh`() = runTest {
+        everythingInPlace()
+        prerequisites.missing += Prerequisite.AccessibilityService
+        val viewModel = viewModel()
+        state(viewModel)
+
+        prerequisites.missing.clear()
+        viewModel.refresh()
+
+        assertEquals(ShownStatus.Ready, state(viewModel).status)
+    }
+
+    @Test
+    fun `the test is available with everything in place`() = runTest {
+        everythingInPlace()
+
+        assertEquals(TestAvailability.Available, state(viewModel()).testAvailability)
+    }
+
+    @Test
+    fun `the test is unavailable during a Session`() = runTest {
+        everythingInPlace()
+        val viewModel = viewModel()
+
+        automation.onDeviceConnected(CAR.address)
+
+        assertEquals(TestAvailability.DuringSession, state(viewModel).testAvailability)
+    }
+
+    @Test
+    fun `the test is unavailable while a prerequisite of the phone is missing`() = runTest {
+        everythingInPlace()
+        prerequisites.missing += Prerequisite.AccessibilityService
+
+        assertEquals(TestAvailability.PrerequisiteMissing, state(viewModel()).testAvailability)
+    }
+
+    @Test
+    fun `the test needs no Trigger Device`() = runTest {
+        everythingInPlace()
+        repository.triggerDevice.value = null
+
+        assertEquals(TestAvailability.Available, state(viewModel()).testAvailability)
+    }
+
+    @Test
+    fun `a started test cannot be started again while it waits`() = runTest {
+        everythingInPlace()
+        val viewModel = viewModel()
+
+        viewModel.startTest()
+
+        val state = state(viewModel)
+        assertEquals(HotspotTest.Waiting, state.test)
+        assertEquals(TestAvailability.TestRunning, state.testAvailability)
+    }
+
+    private fun everythingInPlace() {
+        repository.triggerDevice.value = CAR
+        repository.pairedDevices.value = PairedDevices.Available(listOf(CAR))
+    }
+
     private fun TestScope.viewModel() = MainViewModel(
         repository,
         languageSetting,
         hints,
-        HotspotAutomation(
-            FakeHotspotController(),
+        prerequisites,
+        {},
+        automation
+    )
+
+    private var automationInstance: HotspotAutomation? = null
+
+    /** One per test, shared by every view model in it, like the singleton in the app. */
+    private val TestScope.automation: HotspotAutomation
+        get() = automationInstance ?: HotspotAutomation(
+            hotspot,
             FakeNotifier(),
             repository,
             FakeDeviceConnections(),
+            prerequisites,
             FakePhoneClock(testScheduler),
             backgroundScope
-        )
-    )
+        ).also { automationInstance = it }
+
+    /** Lets the Automation catch up first, like the screen, which shows each change as it comes. */
+    private suspend fun TestScope.state(viewModel: MainViewModel): MainUiState {
+        runCurrent()
+        return viewModel.uiState.filterNotNull().first()
+    }
 
     private suspend fun TestScope.shownTriggerDeviceName(): String? =
         viewModel().uiState.filterNotNull().first().triggerDevice?.name
@@ -131,6 +300,8 @@ class MainViewModelTest {
     private suspend fun shownLanguage(viewModel: MainViewModel): AppLanguage =
         viewModel.uiState.filterNotNull().first().language
 }
+
+private val CAR = Device("01", "Car")
 
 private class FakeAppLanguageSetting : AppLanguageSetting {
     override var language = AppLanguage.System

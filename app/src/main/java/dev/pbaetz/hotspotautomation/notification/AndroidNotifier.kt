@@ -16,7 +16,11 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pbaetz.hotspotautomation.MainActivity
 import dev.pbaetz.hotspotautomation.R
+import dev.pbaetz.hotspotautomation.data.SwitchFailure
 import dev.pbaetz.hotspotautomation.domain.Notifier
+import dev.pbaetz.hotspotautomation.domain.Prerequisite
+import dev.pbaetz.hotspotautomation.ui.explanation
+import dev.pbaetz.hotspotautomation.ui.shortName
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,14 +39,30 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
     override fun hotspotTurnedOff() =
         showHotspot(R.drawable.ic_notification_hotspot_off, R.string.notification_hotspot_off)
 
-    override fun turningOnFailed() =
-        showFailure(R.string.notification_turning_on_failed, R.string.notification_turning_on_failed_text)
+    override fun turningOnFailed(reason: SwitchFailure) = showFailure(
+        R.string.notification_turning_on_failed,
+        withReason(reason, R.string.notification_turning_on_failed_text)
+    )
 
-    override fun turningOffFailed() =
-        showFailure(R.string.notification_turning_off_failed, R.string.notification_turning_off_failed_text)
+    override fun turningOffFailed(reason: SwitchFailure) = showFailure(
+        R.string.notification_turning_off_failed,
+        withReason(reason, R.string.notification_turning_off_failed_text)
+    )
+
+    override fun prerequisitesMissing(missing: Set<Prerequisite>) = showFailure(
+        R.string.notification_prerequisites_missing,
+        context.getString(
+            R.string.notification_prerequisites_missing_text,
+            missing.joinToString { context.getString(it.shortName) }
+        )
+    )
 
     // Needs no permission. Should the user have removed the notification already, it does nothing.
     override fun dismissFailure() = manager.cancel(FAILURE_NOTIFICATION_ID)
+
+    /** Puts the reason first, because it tells the user what to fix. */
+    private fun withReason(reason: SwitchFailure, @StringRes text: Int) =
+        context.getString(reason.explanation) + " " + context.getString(text)
 
     private fun showHotspot(@DrawableRes icon: Int, @StringRes title: Int) {
         // Created every time, so that the channel's name follows the app language. Low importance on
@@ -61,7 +81,7 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
         post(HOTSPOT_NOTIFICATION_ID, notification)
     }
 
-    private fun showFailure(@StringRes title: Int, @StringRes text: Int) {
+    private fun showFailure(@StringRes title: Int, text: String) {
         // High importance, so that it pops up, plays the default sound and vibrates, as far as the
         // phone's sound mode allows. Android fixes a channel's sound and vibration once it exists, so
         // creating it again only updates the name.
@@ -73,8 +93,8 @@ class AndroidNotifier @Inject constructor(@param:ApplicationContext private val 
             ).apply { enableVibration(true) }
         )
         val notification = builder(FAILURE_CHANNEL, R.drawable.ic_notification_hotspot_error, title)
-            .setContentText(context.getString(text))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(text)))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setCategory(NotificationCompat.CATEGORY_ERROR)
             .build()
         // Its own ID, so that a later notification about the hotspot does not replace the failure.
