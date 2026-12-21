@@ -36,7 +36,7 @@
     <string name="notification_hotspot_on">Hotspot turned on</string>
     <string name="notification_hotspot_off">Hotspot turned off</string>
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_explanation">A silent notification tells you when the app has turned the hotspot on or off. If that fails even at the second attempt, a noticeable notification with sound and vibration alerts you.</string>
+    <string name="notifications_explanation">A silent notification tells you when the app has turned the hotspot on or off. If that fails even at the second attempt, a noticeable notification alerts you.</string>
     <string name="notifications_blocked">Android blocks the app\'s notifications. The Automation still works, but it cannot tell you what it has done.</string>
     <string name="notifications_allow">Allow notifications</string>
     <string name="notifications_open_settings">Open notification settings</string>

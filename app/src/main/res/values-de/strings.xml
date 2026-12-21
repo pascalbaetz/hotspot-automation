@@ -32,7 +32,7 @@
     <string name="notification_hotspot_on">Hotspot eingeschaltet</string>
     <string name="notification_hotspot_off">Hotspot ausgeschaltet</string>
     <string name="notifications_title">Benachrichtigungen</string>
-    <string name="notifications_explanation">Eine lautlose Benachrichtigung sagt dir, wenn die App den Hotspot ein- oder ausgeschaltet hat. Klappt das auch beim zweiten Versuch nicht, macht eine deutliche Benachrichtigung mit Ton und Vibration darauf aufmerksam.</string>
+    <string name="notifications_explanation">Eine lautlose Benachrichtigung sagt dir, wenn die App den Hotspot ein- oder ausgeschaltet hat. Klappt das auch beim zweiten Versuch nicht, macht eine deutliche Benachrichtigung darauf aufmerksam.</string>
     <string name="notifications_blocked">Android blockiert die Benachrichtigungen der App. Die Automatik funktioniert trotzdem, kann dir aber nicht sagen, was sie getan hat.</string>
     <string name="notifications_allow">Benachrichtigungen erlauben</string>
     <string name="notifications_open_settings">Benachrichtigungseinstellungen öffnen</string>
