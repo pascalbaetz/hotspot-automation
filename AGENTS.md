@@ -9,7 +9,7 @@ Formatting rules (ktlint and compose-rules) are configured in `.editorconfig`, d
 
 ## Pinned versions
 
-When you hold a dependency in `gradle/libs.versions.toml` back on purpose, add a comment there that says why, and add it to the `pinned` group in `.github/dependabot.yml`.
+When you hold a dependency in `gradle/libs.versions.toml` back on purpose, add a comment there that says why, and add it to the `pinned` group in `.github/dependabot.yml` and to the `exclude-patterns` of the `gradle` group there.
 
 ## Agent skills
 
