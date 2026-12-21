@@ -145,13 +145,13 @@ private fun MainContent(uiState: MainUiState, actions: MainScreenActions, modifi
             }
         }
         AutomationSwitch(enabled = uiState.automationEnabled, onChange = actions.onToggleAutomation)
+        NotificationsSection(enabled = uiState.notificationsEnabled, onChange = actions.onToggleNotifications)
         TestSection(
             test = uiState.test,
             availability = uiState.testAvailability,
             onStartTest = actions.onStartTest,
             onOpenQuickSettings = actions.onOpenQuickSettings
         )
-        NotificationsSection(enabled = uiState.notificationsEnabled, onChange = actions.onToggleNotifications)
         LanguageSection(language = uiState.language, onChooseLanguage = actions.onChooseLanguage)
     }
 }
