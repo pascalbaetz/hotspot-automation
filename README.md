@@ -19,6 +19,13 @@ Why it works this way, and what else follows from it, is in [ADR 0001](docs/adr/
 ## Install
 
 1. Download `hotspot-automation-vX.Y.Z.apk` from the [latest GitHub-Release](https://github.com/pascalbaetz/hotspot-automation/releases/latest) and install it. To get updates automatically, add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) instead.
+
+   Every GitHub-Release is signed with the same certificate. Its SHA-256 fingerprint is
+
+   ```
+   F8:C1:8A:15:76:3A:91:AE:6A:F4:C3:DD:50:05:3D:68:FA:5C:5E:5B:66:7F:AB:14:06:6E:19:51:31:CE:CA:19
+   ```
+
 2. Open the app. It lists what is still missing and takes you to the right settings. Because the app does not come from an app store, Android may grey out its accessibility service until you allow restricted settings; the app explains how.
 
 The app is not on Google Play, which restricts accessibility services to approved uses.
@@ -30,6 +37,8 @@ The app has no internet permission. Nothing leaves the phone, except in Android'
 ## Development
 
 Build with `./gradlew assembleDebug`. The checks to run before committing are in [AGENTS.md](AGENTS.md). Domain language is in [GLOSSARY.md](GLOSSARY.md), architecture decisions are in [docs/adr](docs/adr).
+
+To publish a GitHub-Release, push a tag `vX.Y.Z` on `main`. The [workflow](.github/workflows/github-release.yml) builds and signs the APK and creates a draft. Install the APK from the draft on a phone, check that the hotspot still switches, then publish the draft.
 
 ## License
 
