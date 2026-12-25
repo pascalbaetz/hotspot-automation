@@ -15,6 +15,7 @@ updates:
           - "com.pinterest.ktlint*"
           - "io.nlopez.compose.rules*"
           - "dev.detekt*"
+          - "org.jetbrains.kotlin.plugin.compose*"
           - "org.jetbrains.kotlinx:kotlinx-coroutines*"
       gradle:
         update-types: [minor, patch]
@@ -23,6 +24,7 @@ updates:
           - "com.pinterest.ktlint*"
           - "io.nlopez.compose.rules*"
           - "dev.detekt*"
+          - "org.jetbrains.kotlin.plugin.compose*"
           - "org.jetbrains.kotlinx:kotlinx-coroutines*"
 
   - package-ecosystem: github-actions
