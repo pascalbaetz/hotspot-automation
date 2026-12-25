@@ -4,28 +4,38 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Has to match the version that the AndroidX libraries bring in, so raise it by hand.
+      - dependency-name: "org.jetbrains.kotlinx:kotlinx-coroutines*"
     groups:
-      # Versions pinned on purpose in gradle/libs.versions.toml, see the comments there. An update
-      # to one of them often breaks the build, so it must not hold back the other updates.
+      # Dependencies that have to move together share a group. If one of them does not support the
+      # others yet, the PR stays red until its next release, without blocking the other updates.
       # Dependabot puts a dependency into the most specific group, not the first one, and counts
       # update-types as more specific. So the "gradle" group has to exclude these patterns itself.
-      pinned:
+
+      # Hilt, KSP and detekt each support Kotlin only up to a certain version.
+      kotlin:
+        patterns:
+          - "org.jetbrains.kotlin.*"
+          - "com.google.devtools.ksp*"
+          - "com.google.dagger*"
+          - "dev.detekt*"
+      # Spotless runs ktlint, and compose-rules is built against one ktlint major version.
+      # Dependabot does not see ktlint itself, because the version catalog only has its version and no
+      # library. Raise it by hand in the PR of this group.
+      formatting:
         patterns:
           - "com.diffplug.spotless*"
-          - "com.pinterest.ktlint*"
           - "io.nlopez.compose.rules*"
-          - "dev.detekt*"
-          - "org.jetbrains.kotlin.plugin.compose*"
-          - "org.jetbrains.kotlinx:kotlinx-coroutines*"
       gradle:
         update-types: [minor, patch]
         exclude-patterns:
-          - "com.diffplug.spotless*"
-          - "com.pinterest.ktlint*"
-          - "io.nlopez.compose.rules*"
+          - "org.jetbrains.kotlin.*"
+          - "com.google.devtools.ksp*"
+          - "com.google.dagger*"
           - "dev.detekt*"
-          - "org.jetbrains.kotlin.plugin.compose*"
-          - "org.jetbrains.kotlinx:kotlinx-coroutines*"
+          - "com.diffplug.spotless*"
+          - "io.nlopez.compose.rules*"
 
   - package-ecosystem: github-actions
     directory: /

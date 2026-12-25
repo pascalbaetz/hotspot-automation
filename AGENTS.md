@@ -9,7 +9,12 @@ Formatting rules (ktlint and compose-rules) are configured in `.editorconfig`, d
 
 ## Pinned versions
 
-When you hold a dependency in `gradle/libs.versions.toml` back on purpose, add a comment there that says why, and add it to the `pinned` group in `.github/dependabot.yml` and to the `exclude-patterns` of the `gradle` group there.
+When you hold a dependency in `gradle/libs.versions.toml` back on purpose, add a comment there that says why.
+
+Groups in `.github/dependabot.yml` follow coupling: dependencies that have to move together share one. Leave a group PR red until the missing upstream release arrives. When a dependency outside these groups is held back:
+
+- It depends on the version of another one: put both into the same group, and into the `exclude-patterns` of the `gradle` group.
+- Its version is set by something Dependabot cannot see: add it to `ignore`.
 
 ## Agent skills
 
