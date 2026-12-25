@@ -18,7 +18,7 @@ composeBom = "2026.12.00"
 spotless = "8.12.0"
 ktlint = "1.8.0"
 # 0.7.0 and newer need ktlint 2
-composeRules = "0.6.10"
+composeRules = "0.7.0"
 # 1.x does not support Kotlin 2.4 and AGP 9. alpha.7 is built with Kotlin 2.4.21, alpha.8 with 2.5.0.
 detekt = "2.0.0-alpha.7"
 
