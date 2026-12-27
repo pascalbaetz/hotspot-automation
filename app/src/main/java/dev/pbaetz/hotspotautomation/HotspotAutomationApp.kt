@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class HotspotAutomationApp : Application() {
-    @Inject lateinit var gracePeriodWakeLock: GracePeriodWakeLock
+    @Inject lateinit var timerWakeLocks: TimerWakeLocks
 
     @Inject lateinit var reminders: Reminders
 
@@ -19,7 +19,7 @@ class HotspotAutomationApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        gracePeriodWakeLock.start()
+        timerWakeLocks.start()
         // Android also drops the alarm when the user force-stops the app, and says nothing about it.
         scope.launch { reminders.refresh() }
     }

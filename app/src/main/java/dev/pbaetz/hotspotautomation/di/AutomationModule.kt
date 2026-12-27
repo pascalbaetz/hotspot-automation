@@ -52,6 +52,8 @@ object AutomationModule {
         notifier: AndroidReminderNotifier,
         alarm: AndroidReminderAlarm,
         clock: AndroidPhoneClock,
-        calendar: AndroidPhoneCalendar
-    ): Reminders = Reminders(repository, notifier, alarm, clock, calendar)
+        calendar: AndroidPhoneCalendar,
+        deviceRepository: DeviceRepository,
+        @ApplicationScope scope: CoroutineScope
+    ): Reminders = Reminders(repository, notifier, alarm, clock, calendar, deviceRepository, scope)
 }

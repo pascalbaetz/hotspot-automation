@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "267341e9002e26b88329f1ec240474bc",
+    "identityHash": "a5b245e822b9e352da2ca095c2acf65c",
     "entities": [
       {
         "tableName": "trigger_devices",
@@ -101,7 +101,7 @@
       },
       {
         "tableName": "reminders",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `period` TEXT NOT NULL, `windowDays` INTEGER NOT NULL, `time` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `lastDoneOn` TEXT, `previouslyDoneOn` TEXT, `lastNotifiedOn` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `period` TEXT NOT NULL, `windowDays` INTEGER NOT NULL, `moment` TEXT NOT NULL, `time` TEXT, `enabled` INTEGER NOT NULL, `lastDoneOn` TEXT, `previouslyDoneOn` TEXT, `lastNotifiedOn` TEXT, `timePassedOn` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -128,10 +128,15 @@
             "notNull": true
           },
           {
-            "fieldPath": "time",
-            "columnName": "time",
+            "fieldPath": "moment",
+            "columnName": "moment",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "time",
+            "columnName": "time",
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "enabled",
@@ -153,6 +158,11 @@
             "fieldPath": "lastNotifiedOn",
             "columnName": "lastNotifiedOn",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "timePassedOn",
+            "columnName": "timePassedOn",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -165,7 +175,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '267341e9002e26b88329f1ec240474bc')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a5b245e822b9e352da2ca095c2acf65c')"
     ]
   }
 }

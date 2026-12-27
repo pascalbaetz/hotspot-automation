@@ -1,6 +1,9 @@
 package dev.pbaetz.hotspotautomation.domain
 
+import dev.pbaetz.hotspotautomation.data.Device
+import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
 import dev.pbaetz.hotspotautomation.data.FakeReminderRepository
+import dev.pbaetz.hotspotautomation.data.Moment
 import dev.pbaetz.hotspotautomation.data.Period
 import dev.pbaetz.hotspotautomation.data.ReminderDetails
 import java.time.DayOfWeek
@@ -13,6 +16,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -27,8 +31,10 @@ import org.junit.Test
 
 class RemindersTest {
     private val repository = FakeReminderRepository()
+    private val deviceRepository = FakeDeviceRepository().apply { triggerDevice.value = CAR }
     private val calendar = FakePhoneCalendar()
     private var clock: FakePhoneClock? = null
+    private lateinit var scope: CoroutineScope
     private val alarm = FakeReminderAlarm()
     private val notifier = FakeReminderNotifier(::localTime)
 
@@ -297,7 +303,7 @@ class RemindersTest {
     @Test
     fun `an open Reminder notifies once a day at its time in the last days of the Period`() = runTest {
         val reminders = reminders(at = "2027-01-15T09:00")
-        reminders.add(CHARGE, Period.Month, windowDays = 2, time = "18:00")
+        reminders.add(CHARGE, Period.Month, windowDays = 2, moment = "18:00")
 
         reminders.runUntil("2027-01-31T23:59")
 
@@ -440,7 +446,7 @@ class RemindersTest {
         reminders.undoMarkingAsDone(id)
         reminders.setEnabled(id, false)
         reminders.setEnabled(id, true)
-        reminders.edit(id, CHARGE, Period.Week, time = "20:00")
+        reminders.edit(id, CHARGE, Period.Week, moment = "20:00")
         restartProcess().refresh()
         reminders.runUntil("2027-01-31T23:59")
 
@@ -539,7 +545,7 @@ class RemindersTest {
     fun `a time that daylight saving time skips or repeats still notifies once`() = runTest {
         // The clock goes from 02:00 to 03:00 on this day.
         val reminders = reminders(at = "2027-03-28T00:30")
-        reminders.add(CHARGE, Period.Week, windowDays = 1, time = "02:30")
+        reminders.add(CHARGE, Period.Week, windowDays = 1, moment = "02:30")
         reminders.runUntil("2027-03-28T23:59")
         assertEquals(listOf("Charge at 2027-03-28T03:30"), notifier.sent)
 
@@ -566,7 +572,7 @@ class RemindersTest {
     @Test
     fun `travelling back to the day before does not repeat its notification`() = runTest {
         val reminders = reminders(at = "2027-01-30T09:00")
-        reminders.add(CHARGE, Period.Month, time = "00:30")
+        reminders.add(CHARGE, Period.Month, moment = "00:30")
         reminders.runUntil("2027-01-31T01:00")
 
         // It is 30 January there.
@@ -595,9 +601,9 @@ class RemindersTest {
     @Test
     fun `changing the time of day moves the notification`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        reminders.add(CHARGE, Period.Month, time = "18:00")
+        reminders.add(CHARGE, Period.Month, moment = "18:00")
 
-        reminders.edit(idOf(CHARGE), CHARGE, Period.Month, time = "12:15")
+        reminders.edit(idOf(CHARGE), CHARGE, Period.Month, moment = "12:15")
         reminders.runUntil("2027-01-31T23:59")
 
         assertEquals(listOf("Charge at 2027-01-31T12:15"), notifier.sent)
@@ -606,12 +612,12 @@ class RemindersTest {
     @Test
     fun `a time that has already passed when the user changes something counts from the next day`() = runTest {
         val reminders = reminders(at = "2027-01-28T09:00")
-        reminders.add("Added", Period.Month, time = "08:00")
-        reminders.add("Moved", Period.Month, time = "18:00")
-        reminders.edit(idOf("Moved"), "Moved", Period.Month, time = "08:00")
-        reminders.add("Turned on", Period.Month, time = "10:00")
+        reminders.add("Added", Period.Month, moment = "08:00")
+        reminders.add("Moved", Period.Month, moment = "18:00")
+        reminders.edit(idOf("Moved"), "Moved", Period.Month, moment = "08:00")
+        reminders.add("Turned on", Period.Month, moment = "10:00")
         reminders.setEnabled(idOf("Turned on"), false)
-        reminders.addDone("Undone", Period.Month, time = "10:00")
+        reminders.addDone("Undone", Period.Month, moment = "10:00")
         reminders.runUntil("2027-01-28T11:00")
         reminders.setEnabled(idOf("Turned on"), true)
         reminders.undoMarkingAsDone(idOf("Undone"))
@@ -640,6 +646,274 @@ class RemindersTest {
         reminders.edit(idOf(CHARGE), "Charge to 100%", Period.Month)
 
         assertEquals(listOf("Charge to 100% at 2027-01-31T18:10"), notifier.sent)
+    }
+
+    @Test
+    fun `without a drive, getting in and out notify at 18 on the last day only`() = runTest {
+        val reminders = reminders(at = "2027-01-28T09:00")
+        reminders.add("In", Period.Month, moment = IN)
+        reminders.add("Out", Period.Month, moment = OUT)
+
+        reminders.runUntil("2027-01-31T23:59")
+
+        assertEquals(listOf("In at 2027-01-31T18:00", "Out at 2027-01-31T18:00"), notifier.sent)
+    }
+
+    @Test
+    fun `getting in notifies when the Trigger Device connects`() = runTest {
+        val reminders = reminders(at = "2027-01-30T08:00")
+        reminders.add("In", Period.Month, moment = IN)
+        reminders.add("Out", Period.Month, moment = OUT)
+        reminders.add("At a time", Period.Month, moment = "18:00")
+
+        reminders.onDeviceConnected(CAR.address)
+
+        assertEquals(listOf("In at 2027-01-30T08:00"), notifier.sent)
+    }
+
+    @Test
+    fun `other Bluetooth devices have no effect`() = runTest {
+        val reminders = reminders(at = "2027-01-30T08:00")
+        reminders.add("In", Period.Month, moment = IN)
+        reminders.add("Out", Period.Month, moment = OUT)
+
+        reminders.onDeviceConnected(HEADPHONES.address)
+        reminders.onDeviceDisconnected(HEADPHONES.address)
+        advanceTimeBy(1.minutes)
+        assertEquals(emptyList<String>(), notifier.sent)
+
+        deviceRepository.triggerDevice.value = null
+        reminders.onDeviceConnected(CAR.address)
+        assertEquals(emptyList<String>(), notifier.sent)
+    }
+
+    @Test
+    fun `getting out notifies once the Trigger Device has been disconnected for 30 seconds`() = runTest {
+        val reminders = reminders(at = "2027-01-30T08:00")
+        reminders.add("In", Period.Month, moment = IN)
+        reminders.add("Out", Period.Month, moment = OUT)
+
+        reminders.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(30.seconds)
+        assertEquals(emptyList<String>(), notifier.sent)
+
+        runCurrent()
+        assertEquals(listOf("Out at 2027-01-30T08:00:30"), notifier.sent)
+    }
+
+    @Test
+    fun `a reconnect within 30 seconds counts neither as getting out nor as getting in`() = runTest {
+        val reminders = reminders(at = "2027-01-30T08:00")
+        reminders.add("In", Period.Month, moment = IN)
+        reminders.add("Out", Period.Month, moment = OUT)
+
+        reminders.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(29.seconds)
+        reminders.onDeviceConnected(CAR.address)
+        advanceTimeBy(1.minutes)
+        assertEquals(emptyList<String>(), notifier.sent)
+
+        reminders.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(31.seconds)
+        assertEquals(listOf("Out at 2027-01-30T08:01:59"), notifier.sent)
+    }
+
+    @Test
+    fun `a second disconnect does not restart the 30 seconds`() = runTest {
+        val reminders = reminders(at = "2027-01-30T08:00")
+        reminders.add("Out", Period.Month, moment = OUT)
+
+        reminders.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(20.seconds)
+        reminders.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(1.minutes)
+
+        assertEquals(listOf("Out at 2027-01-30T08:00:30"), notifier.sent)
+    }
+
+    @Test
+    fun `if the phone slept through the 30 seconds, a connect counts as getting out and in again`() = runTest {
+        val reminders = reminders(at = "2027-01-30T08:00")
+        reminders.add("In", Period.Month, moment = IN)
+        reminders.add("Out", Period.Month, moment = OUT)
+
+        reminders.onDeviceDisconnected(CAR.address)
+        passTimeUntil("2027-01-30T17:00")
+        reminders.onDeviceConnected(CAR.address)
+
+        assertEquals(listOf("In at 2027-01-30T17:00", "Out at 2027-01-30T17:00"), notifier.sent.sorted())
+    }
+
+    @Test
+    fun `only the Trigger Device that is active after the 30 seconds counts`() = runTest {
+        val reminders = reminders(at = "2027-01-30T08:00")
+        reminders.add("In", Period.Month, moment = IN)
+        reminders.add("Out", Period.Month, moment = OUT)
+
+        reminders.onDeviceDisconnected(CAR.address)
+        deviceRepository.triggerDevice.value = HEADPHONES
+        advanceTimeBy(10.seconds)
+        reminders.onDeviceConnected(HEADPHONES.address)
+        advanceTimeBy(1.minutes)
+
+        assertEquals(listOf("In at 2027-01-30T08:00:10"), notifier.sent)
+    }
+
+    @Test
+    fun `the phone has to stay awake until getting out has notified`() = runTest {
+        val reminders = reminders(at = "2027-01-30T08:00")
+        reminders.add("Out", Period.Month, moment = OUT)
+        assertFalse(reminders.keepAwake.value)
+
+        reminders.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(30.seconds)
+        assertTrue(reminders.keepAwake.value)
+
+        runCurrent()
+        assertEquals(1, notifier.sent.size)
+        assertFalse(reminders.keepAwake.value)
+    }
+
+    @Test
+    fun `a time that has passed when the user changes something does not silence getting in and out`() = runTest {
+        val reminders = reminders(at = "2027-01-31T19:00")
+        reminders.add("Added", Period.Month, moment = OUT)
+        reminders.addDone("Undone", Period.Month, moment = OUT)
+        reminders.undoMarkingAsDone(idOf("Undone"))
+        reminders.add("Turned on", Period.Month, moment = OUT)
+        reminders.setEnabled(idOf("Turned on"), false)
+        reminders.setEnabled(idOf("Turned on"), true)
+        reminders.add("Moved", Period.Month, moment = "08:00")
+        reminders.edit(idOf("Moved"), "Moved", Period.Month, moment = OUT)
+        assertEquals(emptyList<String>(), notifier.sent)
+
+        reminders.onDeviceDisconnected(CAR.address)
+        advanceTimeBy(31.seconds)
+
+        assertEquals(
+            listOf("Added", "Undone", "Turned on", "Moved").map { "$it at 2027-01-31T19:00:30" },
+            notifier.sent
+        )
+    }
+
+    @Test
+    fun `a time of day that had passed does not cost the notification at 18 on the last day`() = runTest {
+        val reminders = reminders(at = "2027-01-31T09:00")
+        reminders.add(CHARGE, Period.Month, moment = "08:00")
+        reminders.edit(idOf(CHARGE), CHARGE, Period.Month, moment = OUT)
+
+        reminders.runUntil("2027-01-31T23:59")
+
+        assertEquals(listOf("Charge at 2027-01-31T18:00"), notifier.sent)
+    }
+
+    @Test
+    fun `after moving a time that had passed to later on the same day, it still notifies then`() = runTest {
+        val reminders = reminders(at = "2027-01-31T09:00")
+        reminders.add(CHARGE, Period.Month, moment = "08:00")
+        reminders.edit(idOf(CHARGE), CHARGE, Period.Month, moment = "20:00")
+
+        reminders.runUntil("2027-01-31T23:59")
+
+        assertEquals(listOf("Charge at 2027-01-31T20:00"), notifier.sent)
+    }
+
+    @Test
+    fun `a second drive on the same day brings no second notification, a drive on the next day does`() = runTest {
+        val reminders = reminders(at = "2027-01-26T08:00")
+        reminders.add("In", Period.Month, moment = IN)
+        reminders.add("Out", Period.Month, moment = OUT)
+
+        reminders.drive(from = "2027-01-26T08:00", to = "2027-01-26T09:00")
+        restartProcess().drive(from = "2027-01-26T17:00", to = "2027-01-26T18:00")
+        restartProcess().drive(from = "2027-01-27T08:00", to = "2027-01-27T09:00")
+
+        assertEquals(
+            listOf(
+                "In at 2027-01-26T08:00",
+                "Out at 2027-01-26T09:00:30",
+                "In at 2027-01-27T08:00",
+                "Out at 2027-01-27T09:00:30"
+            ),
+            notifier.sent
+        )
+    }
+
+    @Test
+    fun `a drive before the Reminder Window, or with the Reminder done or turned off, does not notify`() = runTest {
+        val reminders = reminders(at = "2027-01-29T08:00")
+        reminders.add("Later", Period.Month, windowDays = 2, moment = IN)
+        reminders.addDone("Done", Period.Month, moment = IN)
+        reminders.add("Off", Period.Month, moment = OUT)
+        reminders.setEnabled(idOf("Off"), false)
+
+        reminders.drive(from = "2027-01-29T08:00", to = "2027-01-29T09:00")
+        assertEquals(emptyList<String>(), notifier.sent)
+
+        reminders.drive(from = "2027-01-30T08:00", to = "2027-01-30T09:00")
+        assertEquals(listOf("Later at 2027-01-30T08:00"), notifier.sent)
+    }
+
+    @Test
+    fun `a Reminder that a drive has notified about on the last day does not notify at 18`() = runTest {
+        val reminders = reminders(at = "2027-01-30T08:00")
+        reminders.add("In", Period.Month, moment = IN)
+        reminders.add("Out", Period.Month, moment = OUT)
+
+        reminders.drive(from = "2027-01-30T23:30", to = "2027-01-31T00:30")
+        reminders.runUntil("2027-01-31T23:59")
+
+        assertEquals(
+            listOf("In at 2027-01-30T23:30", "Out at 2027-01-31T00:30:30", "In at 2027-01-31T18:00"),
+            notifier.sent
+        )
+    }
+
+    @Test
+    fun `if the phone was off at 18 on the last day, the notification comes later on that day only`() = runTest {
+        reminders(at = "2027-01-31T09:00").add(CHARGE, Period.Month, moment = OUT)
+        alarm.cancel()
+        passTimeUntil("2027-01-31T21:30")
+        restartProcess().refresh()
+        assertEquals(listOf("Charge at 2027-01-31T21:30"), notifier.sent)
+
+        notifier.sent.clear()
+        alarm.cancel()
+        passTimeUntil("2027-03-01T00:10")
+        restartProcess().refresh()
+        assertEquals(emptyList<String>(), notifier.sent)
+    }
+
+    @Test
+    fun `getting in and out also notify while the Automation is paused`() = runTest {
+        deviceRepository.automationEnabled.value = false
+        val reminders = reminders(at = "2027-01-30T08:00")
+        reminders.add("In", Period.Month, moment = IN)
+        reminders.add("Out", Period.Month, moment = OUT)
+
+        reminders.drive(from = "2027-01-30T08:00", to = "2027-01-30T09:00")
+
+        assertEquals(listOf("In at 2027-01-30T08:00", "Out at 2027-01-30T09:00:30"), notifier.sent)
+    }
+
+    @Test
+    fun `getting out that Android blocks notifies at 18 on the last day once it is allowed`() = runTest {
+        notifier.blocked = true
+        val reminders = reminders(at = "2027-01-31T08:00")
+        reminders.add(CHARGE, Period.Month, moment = OUT)
+        reminders.drive(from = "2027-01-31T08:00", to = "2027-01-31T09:00")
+
+        notifier.blocked = false
+        reminders.refresh()
+        reminders.runUntil("2027-01-31T23:59")
+
+        assertEquals(listOf("Charge at 2027-01-31T18:00"), notifier.sent)
+    }
+
+    @Test
+    fun `a new Reminder begins as monthly and with getting out`() {
+        assertEquals(Period.Month, Reminders.NEW.period)
+        assertEquals(Moment.GettingOut, Reminders.NEW.moment)
     }
 
     @Test
@@ -704,12 +978,14 @@ class RemindersTest {
     /** On a phone whose clock shows [at]. */
     private fun TestScope.reminders(at: String): Reminders {
         clock = FakePhoneClock(testScheduler)
+        scope = backgroundScope
         passTimeUntil(at)
         return restartProcess()
     }
 
     /** A new process, which only knows what is stored. */
-    private fun restartProcess() = Reminders(repository, notifier, alarm, checkNotNull(clock), calendar)
+    private fun restartProcess() =
+        Reminders(repository, notifier, alarm, checkNotNull(clock), calendar, deviceRepository, scope)
 
     private fun localTime(): String =
         checkNotNull(clock).now().toJavaInstant().atZone(calendar.timeZone).toLocalDateTime().toString()
@@ -735,19 +1011,35 @@ class RemindersTest {
         clock.sleep(target - clock.now())
     }
 
-    private suspend fun Reminders.add(name: String, period: Period, windowDays: Int = 7, time: String = "18:00") =
-        add(ReminderDetails(name, period, windowDays, LocalTime.parse(time)))
+    /** Has the Trigger Device connected in between, and waits until it counts as disconnected. */
+    private suspend fun Reminders.drive(from: String, to: String) {
+        passTimeUntil(from)
+        onDeviceConnected(CAR.address)
+        passTimeUntil(to)
+        onDeviceDisconnected(CAR.address)
+        delay(31.seconds)
+    }
+
+    /** A time of day, unless it is [IN] or [OUT]. */
+    private fun momentOf(text: String): Moment = when (text) {
+        IN -> Moment.GettingIn
+        OUT -> Moment.GettingOut
+        else -> Moment.TimeOfDay(LocalTime.parse(text))
+    }
+
+    private suspend fun Reminders.add(name: String, period: Period, windowDays: Int = 7, moment: String = "18:00") =
+        add(ReminderDetails(name, period, windowDays, momentOf(moment)))
 
     private suspend fun Reminders.edit(
         id: Long,
         name: String,
         period: Period,
         windowDays: Int = 7,
-        time: String = "18:00"
-    ) = edit(id, ReminderDetails(name, period, windowDays, LocalTime.parse(time)))
+        moment: String = "18:00"
+    ) = edit(id, ReminderDetails(name, period, windowDays, momentOf(moment)))
 
-    private suspend fun Reminders.addDone(name: String, period: Period, windowDays: Int = 7, time: String = "18:00") {
-        add(name, period, windowDays, time)
+    private suspend fun Reminders.addDone(name: String, period: Period, windowDays: Int = 7, moment: String = "18:00") {
+        add(name, period, windowDays, moment)
         markAsDone(idOf(name))
     }
 
@@ -772,6 +1064,10 @@ class RemindersTest {
     private companion object {
         const val CHARGE = "Charge"
         const val TYRES = "Tyres"
+        const val IN = "getting in"
+        const val OUT = "getting out"
+        val CAR = Device("00:00:00:00:00:01", "Car")
+        val HEADPHONES = Device("00:00:00:00:00:02", "Headphones")
         val BERLIN: ZoneId = ZoneId.of("Europe/Berlin")
         val NEW_YORK: ZoneId = ZoneId.of("America/New_York")
     }

@@ -1,5 +1,6 @@
 package dev.pbaetz.hotspotautomation.ui.reminders
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,9 +59,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.pbaetz.hotspotautomation.R
+import dev.pbaetz.hotspotautomation.data.MomentKind
 import dev.pbaetz.hotspotautomation.data.Period
 import dev.pbaetz.hotspotautomation.data.Reminder
 import dev.pbaetz.hotspotautomation.data.ReminderDetails
+import dev.pbaetz.hotspotautomation.data.kind
+import dev.pbaetz.hotspotautomation.data.timeOfDay
 import dev.pbaetz.hotspotautomation.domain.Reminders
 import dev.pbaetz.hotspotautomation.ui.rememberPhoneFormat
 import dev.pbaetz.hotspotautomation.ui.timeFormatter
@@ -87,9 +91,16 @@ internal fun ReminderSheet(
     val name = rememberTextFieldState(initial.name)
     var period by rememberSaveable { mutableStateOf(initial.period) }
     val windowDays = rememberTextFieldState(initial.windowDays.toString())
-    var time by rememberSaveable { mutableStateOf(initial.time) }
+    var momentKind by rememberSaveable { mutableStateOf(initial.moment.kind) }
+    // Kept while another Moment is chosen, in case the user returns to it.
+    var time by rememberSaveable { mutableStateOf(initial.moment.timeOfDay ?: Reminders.DEFAULT_TIME) }
     // Without a number, no number of days is valid.
-    val details = ReminderDetails(name.text.toString(), period, windowDays.text.toString().toIntOrNull() ?: 0, time)
+    val details = ReminderDetails(
+        name = name.text.toString(),
+        period = period,
+        windowDays = windowDays.text.toString().toIntOrNull() ?: 0,
+        moment = momentKind.at(time)
+    )
     // A second tap while the sheet slides out must not save again.
     var closing by remember { mutableStateOf(false) }
 
@@ -122,8 +133,8 @@ internal fun ReminderSheet(
                     period = it
                 }
             )
+            MomentChoice(chosen = momentKind, time = time, onChoose = { momentKind = it }, onChooseTime = { time = it })
             WindowDaysField(windowDays, details)
-            TimeChoice(time, onChoose = { time = it })
             Button(
                 onClick = { closeAndThen { onSave(details) } },
                 modifier = Modifier.fillMaxWidth(),
@@ -190,6 +201,47 @@ private fun PeriodChoice(chosen: Period, onChoose: (Period) -> Unit, modifier: M
     }
 }
 
+/** Explains getting in and out, and offers to change the [time] of day instead if that is chosen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MomentChoice(
+    chosen: MomentKind,
+    time: LocalTime,
+    onChoose: (MomentKind) -> Unit,
+    onChooseTime: (LocalTime) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.reminder_moment), style = MaterialTheme.typography.titleSmall)
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            MomentKind.entries.forEachIndexed { index, kind ->
+                SegmentedButton(
+                    selected = kind == chosen,
+                    onClick = { onChoose(kind) },
+                    shape = SegmentedButtonDefaults.itemShape(index, MomentKind.entries.size)
+                ) { Text(stringResource(kind.title)) }
+            }
+        }
+        when (chosen) {
+            MomentKind.GettingIn -> ConnectionExplanation(R.string.reminder_getting_in_explanation)
+            MomentKind.GettingOut -> ConnectionExplanation(R.string.reminder_getting_out_explanation)
+            MomentKind.TimeOfDay -> TimeChoice(time, onChooseTime)
+        }
+    }
+}
+
+/** The [text] names the time at which the Reminder notifies on the last day. */
+@Composable
+private fun ConnectionExplanation(@StringRes text: Int, modifier: Modifier = Modifier) {
+    val timeFormat = rememberPhoneFormat(::timeFormatter)
+    Text(
+        text = stringResource(text, timeFormat.format(Reminders.LAST_DAY_TIME)),
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall
+    )
+}
+
 /** Together with its label and suffix, it reads like "Remind me in the last 7 days of the month". */
 @Composable
 private fun WindowDaysField(state: TextFieldState, details: ReminderDetails, modifier: Modifier = Modifier) {
@@ -217,11 +269,8 @@ private val DigitsOnly = InputTransformation.maxLength(3).then {
 private fun TimeChoice(time: LocalTime, onChoose: (LocalTime) -> Unit, modifier: Modifier = Modifier) {
     val timeFormat = rememberPhoneFormat(::timeFormatter)
     var choosing by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.reminder_time), style = MaterialTheme.typography.titleSmall)
-        OutlinedButton(onClick = { choosing = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.reminder_time_about, timeFormat.format(time)))
-        }
+    OutlinedButton(onClick = { choosing = true }, modifier = modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.reminder_time_about, timeFormat.format(time)))
     }
     if (choosing) {
         TimeDialog(
@@ -273,4 +322,11 @@ private val Period.title: Int
         Period.Week -> R.string.period_week
         Period.Month -> R.string.period_month
         Period.Year -> R.string.period_year
+    }
+
+private val MomentKind.title: Int
+    get() = when (this) {
+        MomentKind.GettingIn -> R.string.moment_getting_in
+        MomentKind.GettingOut -> R.string.moment_getting_out
+        MomentKind.TimeOfDay -> R.string.reminder_time
     }

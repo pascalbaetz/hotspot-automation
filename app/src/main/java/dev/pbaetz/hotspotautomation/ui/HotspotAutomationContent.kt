@@ -79,6 +79,6 @@ private fun pageProvider(navigator: Navigator) = entryProvider<NavKey> {
         StartScreen(hiltViewModel(), onOpenSessionHistory = { navigator.navigate(SessionHistoryNavKey) })
     }
     entry<SessionHistoryNavKey> { SessionHistoryScreen(hiltViewModel(), onBack = navigator::goBack) }
-    entry<RemindersNavKey> { RemindersScreen(hiltViewModel()) }
+    entry<RemindersNavKey> { RemindersScreen(hiltViewModel(), onOpenStart = { navigator.navigate(StartNavKey) }) }
     entry<SettingsNavKey> { SettingsScreen(hiltViewModel()) }
 }
