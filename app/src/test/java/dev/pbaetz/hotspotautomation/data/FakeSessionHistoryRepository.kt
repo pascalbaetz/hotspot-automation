@@ -28,4 +28,9 @@ class FakeSessionHistoryRepository(private vararg val knownDevices: Device) : Se
         yield()
         sessions.value = sessions.value.map { if (it.startedAt == startedAt) it.copy(outcome = outcome) else it }
     }
+
+    override suspend fun clear() {
+        yield()
+        sessions.value = emptyList()
+    }
 }

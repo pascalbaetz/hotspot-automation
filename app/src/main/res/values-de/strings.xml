@@ -79,6 +79,14 @@
     <string name="session_history_title">Sitzungsverlauf</string>
     <string name="session_history_open">Sitzungsverlauf öffnen</string>
     <string name="session_history_empty">Noch keine Sitzungen. Jede erscheint hier, sobald sie beendet ist.</string>
+    <string name="session_history_no_match">Keine Sitzung passt zum Filter.</string>
+    <string name="session_filter_all">Alle</string>
+    <string name="session_filter_failed">Fehlgeschlagen</string>
+    <string name="session_filter_all_devices">Alle Geräte</string>
+    <string name="session_history_clear">Verlauf löschen</string>
+    <string name="session_history_clear_title">Sitzungsverlauf löschen?</string>
+    <string name="session_history_clear_text">Dies entfernt alle Sitzungen, auch die vom Filter ausgeblendeten. Das lässt sich nicht rückgängig machen. Deine Auslösegeräte bleiben erhalten.</string>
+    <string name="cancel">Abbrechen</string>
     <string name="session_turned_on">Hotspot eingeschaltet</string>
     <string name="session_already_on">Hotspot war schon an</string>
     <string name="session_turning_on_failed">Hotspot konnte nicht eingeschaltet werden</string>

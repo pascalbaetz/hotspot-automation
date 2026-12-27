@@ -23,4 +23,7 @@ interface SessionDao {
 
     @Query("UPDATE sessions SET outcome = :outcome, failureReason = :failureReason WHERE startedAtMillis = :startedAt")
     suspend fun updateOutcome(startedAt: Long, outcome: StoredOutcome, failureReason: SwitchFailure?)
+
+    @Query("DELETE FROM sessions")
+    suspend fun deleteAll()
 }

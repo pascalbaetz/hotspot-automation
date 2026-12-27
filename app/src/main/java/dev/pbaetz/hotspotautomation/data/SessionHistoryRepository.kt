@@ -19,4 +19,7 @@ interface SessionHistoryRepository {
 
     /** Changes the outcome of the Session that started at [startedAt], if it has been recorded. */
     suspend fun changeOutcome(startedAt: Instant, outcome: SessionOutcome)
+
+    /** Removes all entries. The devices stay remembered as Trigger Devices. */
+    suspend fun clear()
 }

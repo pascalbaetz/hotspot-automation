@@ -1553,6 +1553,37 @@ class HotspotAutomationTest {
     }
 
     @Test
+    fun `a Session that runs while the history is cleared is still recorded when it ends`() = runTest {
+        val automation = automation()
+        runWholeSession(automation)
+        val start = FakePhoneClock.START + testScheduler.currentTime.milliseconds
+        automation.onDeviceConnected(CAR.address)
+
+        history.clear()
+        automation.onDeviceDisconnected(CAR.address)
+        elapse(GRACE_PERIOD)
+
+        assertEquals(
+            listOf(EndedSession(start, start + GRACE_PERIOD, CAR, SessionOutcome.TurnedOn)),
+            history.sessions.value
+        )
+    }
+
+    @Test
+    fun `a Session cleared before the second attempt to turn the hotspot off does not come back`() = runTest {
+        val automation = automation()
+        automation.onDeviceConnected(CAR.address)
+        hotspot.failures = 2
+        automation.onDeviceDisconnected(CAR.address)
+        elapse(GRACE_PERIOD)
+
+        history.clear()
+        elapse(RETRY_DELAY)
+
+        assertEquals(emptyList<EndedSession>(), history.sessions.value)
+    }
+
+    @Test
     fun `a Test is not recorded`() = runTest {
         automation().startTest()
         elapse(TEST_DELAY)

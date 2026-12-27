@@ -260,6 +260,22 @@ class DefaultDeviceRepositoryTest {
         assertEquals(listOf(CAR), history.sessions.first().map(EndedSession::triggerDevice))
     }
 
+    @Test
+    fun `clearing the history removes all Sessions and keeps the Trigger Devices`() = runTest {
+        val repository = startProcess()
+        repository.setTriggerDevice(CAR)
+        history.record(MORNING, MORNING + 20.minutes, CAR.address, SessionOutcome.TurnedOn)
+        repository.setTriggerDevice(HEADPHONES)
+        history.record(MORNING + 1.hours, MORNING + 2.hours, HEADPHONES.address, SessionOutcome.TurnedOn)
+
+        history.clear()
+
+        assertEquals(emptyList<EndedSession>(), history.sessions.first())
+        assertNull(history.lastSession.first())
+        assertEquals(HEADPHONES, repository.triggerDevice.first())
+        assertEquals(listOf("Car", "Headphones (active)"), rememberedDevices())
+    }
+
     /**
      * Leaves the DataStore file as version 0.1.0 does, which kept the Trigger Device in it as well. The
      * keys are spelled out, so that renaming one in the repository fails here.
