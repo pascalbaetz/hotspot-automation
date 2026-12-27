@@ -1,7 +1,5 @@
 package dev.pbaetz.hotspotautomation.data
 
-import java.time.LocalDate
-import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -27,12 +25,12 @@ class DefaultReminderRepository @Inject constructor(database: AppDatabase) : Rem
 
 private fun ReminderEntity.toReminder() = Reminder(
     id = id,
-    details = ReminderDetails(name, period, windowDays, moment.at(time?.let(LocalTime::parse))),
+    details = ReminderDetails(name, period, windowDays, moment.at(time)),
     enabled = enabled,
-    lastDoneOn = lastDoneOn?.let(LocalDate::parse),
-    previouslyDoneOn = previouslyDoneOn?.let(LocalDate::parse),
-    lastNotifiedOn = lastNotifiedOn?.let(LocalDate::parse),
-    timePassedOn = timePassedOn?.let(LocalDate::parse)
+    lastDoneOn = lastDoneOn,
+    previouslyDoneOn = previouslyDoneOn,
+    lastNotifiedOn = lastNotifiedOn,
+    timePassedOn = timePassedOn
 )
 
 private fun Reminder.toEntity() = ReminderEntity(
@@ -41,10 +39,10 @@ private fun Reminder.toEntity() = ReminderEntity(
     period = details.period,
     windowDays = details.windowDays,
     moment = details.moment.kind,
-    time = details.moment.timeOfDay?.toString(),
+    time = details.moment.timeOfDay,
     enabled = enabled,
-    lastDoneOn = lastDoneOn?.toString(),
-    previouslyDoneOn = previouslyDoneOn?.toString(),
-    lastNotifiedOn = lastNotifiedOn?.toString(),
-    timePassedOn = timePassedOn?.toString()
+    lastDoneOn = lastDoneOn,
+    previouslyDoneOn = previouslyDoneOn,
+    lastNotifiedOn = lastNotifiedOn,
+    timePassedOn = timePassedOn
 )

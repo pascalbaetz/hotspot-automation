@@ -2,10 +2,12 @@ package dev.pbaetz.hotspotautomation.data
 
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
+import java.time.LocalDate
+import java.time.LocalTime
 
 /**
- * A Reminder. The dates and the time are ISO 8601 text such as 2026-12-27 and 18:00, and not points
- * in time, so that they stay the same in every time zone.
+ * A Reminder. The dates and the time are not points in time, so that they stay the same in every time
+ * zone.
  *
  * @property time null unless [moment] is a time of day
  */
@@ -16,10 +18,10 @@ data class ReminderEntity(
     val period: Period,
     val windowDays: Int,
     val moment: MomentKind,
-    val time: String?,
+    val time: LocalTime?,
     val enabled: Boolean,
-    val lastDoneOn: String?,
-    val previouslyDoneOn: String?,
-    val lastNotifiedOn: String?,
-    val timePassedOn: String?
+    val lastDoneOn: LocalDate?,
+    val previouslyDoneOn: LocalDate?,
+    val lastNotifiedOn: LocalDate?,
+    val timePassedOn: LocalDate?
 )
