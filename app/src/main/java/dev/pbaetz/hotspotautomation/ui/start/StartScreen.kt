@@ -39,7 +39,7 @@ import dev.pbaetz.hotspotautomation.ui.start.triggerdevice.TriggerDeviceSection
 import dev.pbaetz.hotspotautomation.ui.theme.HotspotAutomationTheme
 
 @Composable
-fun StartScreen(viewModel: StartViewModel, modifier: Modifier = Modifier) {
+fun StartScreen(viewModel: StartViewModel, onOpenSessionHistory: () -> Unit, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Also runs after the permission dialog closes and when the user returns from the settings.
     LifecycleResumeEffect(viewModel) {
@@ -53,7 +53,8 @@ fun StartScreen(viewModel: StartViewModel, modifier: Modifier = Modifier) {
             onChooseDevice = viewModel::chooseTriggerDevice,
             onDismissAutoTurnOffHint = viewModel::dismissAutoTurnOffHint,
             onOpenQuickSettings = viewModel::openQuickSettings,
-            onStartTest = viewModel::startTest
+            onStartTest = viewModel::startTest,
+            onOpenSessionHistory = onOpenSessionHistory
         ),
         modifier = modifier
     )
@@ -66,7 +67,8 @@ private data class StartScreenActions(
     val onChooseDevice: (Device) -> Unit = {},
     val onDismissAutoTurnOffHint: () -> Unit = {},
     val onOpenQuickSettings: () -> Unit = {},
-    val onStartTest: () -> Unit = {}
+    val onStartTest: () -> Unit = {},
+    val onOpenSessionHistory: () -> Unit = {}
 )
 
 @Composable
@@ -126,6 +128,7 @@ private fun StartContent(uiState: StartUiState, actions: StartScreenActions, pad
                 Text(stringResource(R.string.no_paired_devices))
             }
         }
+        LastSessionCard(lastSession = uiState.lastSession, onOpenHistory = actions.onOpenSessionHistory)
         AutomationSwitch(enabled = uiState.automationEnabled, onChange = actions.onToggleAutomation)
         TestSection(
             test = uiState.test,
@@ -147,6 +150,7 @@ private val previewState = StartUiState(
     pairedDevices = PairedDevices.Available(listOf(previewCar, Device("00:00:00:00:00:02", "Headphones"))),
     showAutoTurnOffHint = false,
     lastFailedToggle = null,
+    lastSession = null,
     test = HotspotTest.Finished(TestResult.Passed),
     testAvailability = TestAvailability.Available
 )

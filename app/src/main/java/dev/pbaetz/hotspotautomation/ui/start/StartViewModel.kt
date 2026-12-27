@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
+import dev.pbaetz.hotspotautomation.data.EndedSession
 import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.HintRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
+import dev.pbaetz.hotspotautomation.data.SessionHistoryRepository
 import dev.pbaetz.hotspotautomation.domain.AutomationStatus
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
 import dev.pbaetz.hotspotautomation.domain.HotspotTest
@@ -67,6 +69,8 @@ data class StartUiState(
     val showAutoTurnOffHint: Boolean,
     /** What the Automation last failed to do, until turning the hotspot on or off works again. */
     val lastFailedToggle: FailedToggle?,
+    /** The newest entry of the Session History, or null if it is empty. */
+    val lastSession: EndedSession?,
     val test: HotspotTest,
     val testAvailability: TestAvailability
 )
@@ -74,6 +78,7 @@ data class StartUiState(
 @HiltViewModel
 class StartViewModel @Inject constructor(
     private val deviceRepository: DeviceRepository,
+    history: SessionHistoryRepository,
     private val hints: HintRepository,
     prerequisites: Prerequisites,
     private val quickSettings: QuickSettingsPanel,
@@ -95,12 +100,12 @@ class StartViewModel @Inject constructor(
         ),
         combine(deviceRepository.triggerDevice, refreshCount.flatMapLatest { deviceRepository.pairedDevices }, ::Pair),
         combine(phonePrerequisitesMissing, automation.test, ::Pair),
-        combine(hints.autoTurnOffHintDismissed, automation.lastFailedToggle, ::Pair)
+        combine(hints.autoTurnOffHintDismissed, automation.lastFailedToggle, history.lastSession, ::Triple)
     ) {
             (status, enabled, notificationsEnabled),
             (triggerDevice, pairedDevices),
             (phoneMissing, test),
-            (hintDismissed, lastFailedToggle)
+            (hintDismissed, lastFailedToggle, lastSession)
         ->
         val paired = (pairedDevices as? PairedDevices.Available)?.devices
         // The stored name is outdated if the device has been renamed since it was chosen.
@@ -123,6 +128,7 @@ class StartViewModel @Inject constructor(
             pairedDevices = pairedDevices,
             showAutoTurnOffHint = !hintDismissed,
             lastFailedToggle = lastFailedToggle,
+            lastSession = lastSession,
             test = test,
             testAvailability = testAvailability(status, phoneMissing, test)
         )

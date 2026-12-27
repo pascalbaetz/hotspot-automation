@@ -74,4 +74,14 @@
     <string name="switch_failure_accessibility_service">Die Bedienungshilfe lief nicht.</string>
     <string name="switch_failure_tile_not_found">Die Hotspot-Kachel ist nicht unter den aktiven Schnelleinstellungen. Öffne die Schnelleinstellungen, tippe auf den Stift und zieh „Hotspot“ zu den aktiven Kacheln.</string>
     <string name="switch_failure_no_response">Der Hotspot hat nicht rechtzeitig umgeschaltet.</string>
+    <string name="last_session_title">Letzte Sitzung</string>
+    <string name="last_session_none">Noch keine</string>
+    <string name="session_history_title">Sitzungsverlauf</string>
+    <string name="session_history_open">Sitzungsverlauf öffnen</string>
+    <string name="session_history_empty">Noch keine Sitzungen. Jede erscheint hier, sobald sie beendet ist.</string>
+    <string name="session_turned_on">Hotspot eingeschaltet</string>
+    <string name="session_already_on">Hotspot war schon an</string>
+    <string name="session_turning_on_failed">Hotspot konnte nicht eingeschaltet werden</string>
+    <string name="session_turning_off_failed">Hotspot konnte nicht ausgeschaltet werden</string>
+    <string name="back">Zurück</string>
 </resources>

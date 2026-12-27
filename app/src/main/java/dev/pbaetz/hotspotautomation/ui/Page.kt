@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -19,13 +21,18 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.pbaetz.hotspotautomation.ui.navigation.FloatingNavigationBarSpace
 
-/** A page with an app bar. Its [content] gets the padding that a [PageColumn] needs. */
+/** A page with an app bar. Its [content] gets the padding that a [PageColumn] or [PageList] needs. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Page(title: @Composable () -> Unit, modifier: Modifier = Modifier, content: @Composable (PaddingValues) -> Unit) {
+fun Page(
+    title: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    navigationIcon: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit
+) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = { TopAppBar(title = title) },
+        topBar = { TopAppBar(title = title, navigationIcon = navigationIcon) },
         content = content
     )
 }
@@ -51,6 +58,29 @@ fun PageColumn(pagePadding: PaddingValues, modifier: Modifier = Modifier, conten
             // Inside the scrolling area, so that the content passes underneath the navigation bar.
             .padding(bottom = pagePadding.calculateBottomPadding() + FloatingNavigationBarSpace)
             .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content
+    )
+}
+
+/** Like [PageColumn], for content that can become long. */
+@Composable
+fun PageList(pagePadding: PaddingValues, modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
+    val direction = LocalLayoutDirection.current
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(
+                start = pagePadding.calculateStartPadding(direction),
+                top = pagePadding.calculateTopPadding(),
+                end = pagePadding.calculateEndPadding(direction)
+            ),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            top = 16.dp,
+            end = 16.dp,
+            bottom = 16.dp + pagePadding.calculateBottomPadding() + FloatingNavigationBarSpace
+        ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )

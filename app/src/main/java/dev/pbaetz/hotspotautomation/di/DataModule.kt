@@ -15,8 +15,10 @@ import dagger.hilt.components.SingletonComponent
 import dev.pbaetz.hotspotautomation.data.AppDatabase
 import dev.pbaetz.hotspotautomation.data.DefaultDeviceRepository
 import dev.pbaetz.hotspotautomation.data.DefaultHintRepository
+import dev.pbaetz.hotspotautomation.data.DefaultSessionHistoryRepository
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
 import dev.pbaetz.hotspotautomation.data.HintRepository
+import dev.pbaetz.hotspotautomation.data.SessionHistoryRepository
 import javax.inject.Singleton
 
 @Module
@@ -27,6 +29,9 @@ interface DataModule {
 
     @Binds
     fun bindHintRepository(repository: DefaultHintRepository): HintRepository
+
+    @Binds
+    fun bindSessionHistoryRepository(repository: DefaultSessionHistoryRepository): SessionHistoryRepository
 
     companion object {
         @Provides
