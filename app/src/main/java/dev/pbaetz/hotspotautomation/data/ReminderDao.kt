@@ -12,8 +12,9 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders ORDER BY id")
     fun all(): Flow<List<ReminderEntity>>
 
+    /** Returns the id. */
     @Insert
-    suspend fun insert(reminder: ReminderEntity)
+    suspend fun insert(reminder: ReminderEntity): Long
 
     @Update
     suspend fun update(reminder: ReminderEntity)

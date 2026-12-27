@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "fa1b6bdab6ff97a9cd4feb35e66716ff",
+    "identityHash": "267341e9002e26b88329f1ec240474bc",
     "entities": [
       {
         "tableName": "trigger_devices",
@@ -101,7 +101,7 @@
       },
       {
         "tableName": "reminders",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `period` TEXT NOT NULL, `lastDoneOn` TEXT, `previouslyDoneOn` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `period` TEXT NOT NULL, `windowDays` INTEGER NOT NULL, `time` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `lastDoneOn` TEXT, `previouslyDoneOn` TEXT, `lastNotifiedOn` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -122,6 +122,24 @@
             "notNull": true
           },
           {
+            "fieldPath": "windowDays",
+            "columnName": "windowDays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "time",
+            "columnName": "time",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
             "fieldPath": "lastDoneOn",
             "columnName": "lastDoneOn",
             "affinity": "TEXT"
@@ -129,6 +147,11 @@
           {
             "fieldPath": "previouslyDoneOn",
             "columnName": "previouslyDoneOn",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastNotifiedOn",
+            "columnName": "lastNotifiedOn",
             "affinity": "TEXT"
           }
         ],
@@ -142,7 +165,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fa1b6bdab6ff97a9cd4feb35e66716ff')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '267341e9002e26b88329f1ec240474bc')"
     ]
   }
 }

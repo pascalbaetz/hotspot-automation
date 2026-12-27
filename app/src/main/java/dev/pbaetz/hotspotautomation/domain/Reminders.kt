@@ -2,28 +2,40 @@ package dev.pbaetz.hotspotautomation.domain
 
 import dev.pbaetz.hotspotautomation.data.Period
 import dev.pbaetz.hotspotautomation.data.Reminder
+import dev.pbaetz.hotspotautomation.data.ReminderDetails
 import dev.pbaetz.hotspotautomation.data.ReminderRepository
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.temporal.ChronoField
 import java.time.temporal.TemporalAdjusters
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toJavaInstant
+import kotlin.time.toKotlinInstant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Holds all rules about Reminders and their Periods. Whether a Reminder is open is never stored, but
- * follows from the date it was last done and the current date, which comes from [clock] and [calendar].
+ * Holds all rules about Reminders, their Periods and Reminder Windows. Whether a Reminder is open is
+ * never stored, but follows from the date it was last done and the current date, which comes from
+ * [clock] and [calendar].
+ *
+ * It notifies when [refresh] is called at the right time, and sets the [alarm] for the next one.
  *
  * It knows nothing about Sessions, so it works independently of [HotspotAutomation].
  */
 class Reminders(
     private val repository: ReminderRepository,
+    private val notifier: ReminderNotifier,
+    private val alarm: ReminderAlarm,
     private val clock: PhoneClock,
     private val calendar: PhoneCalendar
 ) {
@@ -31,28 +43,50 @@ class Reminders(
     private val mutex = Mutex()
 
     /**
-     * All Reminders, the open ones first, and otherwise in the order in which they were added. While it
-     * is collected, it follows the date, the time zone and the first day of the week.
+     * All Reminders: the open ones, then those that are done, then those that are turned off, and
+     * otherwise in the order in which they were added. While it is collected, it follows the date, the
+     * time zone and the first day of the week.
      */
     val list: Flow<List<ListedReminder>> =
         combine(repository.reminders, everyMinute()) { reminders, _ -> listed(reminders) }.distinctUntilChanged()
 
-    /** Does nothing if the [name] is not [valid][isValidName]. */
-    suspend fun add(name: String, period: Period) {
-        if (isValidName(name)) repository.add(name.trim(), period)
+    /** Whether any Reminder is [due][ListedReminder.due]. */
+    val anyDue: Flow<Boolean> = list.map { reminders -> reminders.any(ListedReminder::due) }.distinctUntilChanged()
+
+    /** Does nothing if the [details] are not [valid][isValid]. */
+    suspend fun add(details: ReminderDetails) {
+        if (!isValid(details)) return
+        mutex.withLock {
+            val id = repository.add(details.trimmed())
+            skipPassedTime(id, before = null)
+            update()
+        }
     }
 
-    /** Keeps the dates on which the Reminder was done. Does nothing if the [name] is not [valid][isValidName]. */
-    suspend fun edit(id: Long, name: String, period: Period) {
-        if (isValidName(name)) change(id) { it.copy(name = name.trim(), period = period) }
+    /** Keeps the dates on which the Reminder was done. Does nothing if the [details] are not [valid][isValid]. */
+    suspend fun edit(id: Long, details: ReminderDetails) {
+        if (isValid(details)) change(id) { it.copy(details = details.trimmed()) }
     }
 
-    suspend fun delete(id: Long) = mutex.withLock { repository.delete(id) }
+    /** A Reminder that is turned off does not notify, but can still be marked as done. */
+    suspend fun setEnabled(id: Long, enabled: Boolean) = change(id) { it.copy(enabled = enabled) }
+
+    suspend fun delete(id: Long) = mutex.withLock {
+        repository.delete(id)
+        notifier.dismiss(id)
+        update()
+    }
 
     /** Marks the Reminder as done today. Does nothing if it is done for the current Period already. */
-    suspend fun markAsDone(id: Long) = change(id) {
+    suspend fun markAsDone(id: Long) = change(id) { it.doneOn(today()) }
+
+    /**
+     * Like [markAsDone], but does nothing if the notification is from an earlier Period, in case the
+     * alarm that should have removed it is late.
+     */
+    suspend fun markAsDoneFromNotification(id: Long) = change(id) {
         val today = today()
-        if (it.isDoneOn(today)) it else it.copy(lastDoneOn = today, previouslyDoneOn = it.lastDoneOn)
+        if (it.canHaveNotificationOn(today)) it.doneOn(today) else it
     }
 
     /** Restores the date before the last one. Does nothing once the Period in which it was done is over. */
@@ -60,30 +94,123 @@ class Reminders(
         if (it.isDoneOn(today())) it.copy(lastDoneOn = it.previouslyDoneOn, previouslyDoneOn = null) else it
     }
 
-    private suspend fun change(id: Long, transform: (Reminder) -> Reminder) {
-        mutex.withLock {
-            val current = repository.reminders.first().find { it.id == id } ?: return
+    /**
+     * Shows the notifications that are due, removes those that no longer apply, and sets the alarm. Has
+     * to be called when the alarm goes off, when the phone has dropped it, and when the clock, the time
+     * zone or the first day of the week has changed. Any further call does no harm.
+     */
+    suspend fun refresh() = mutex.withLock { update() }
+
+    private suspend fun change(id: Long, transform: (Reminder) -> Reminder) = mutex.withLock {
+        val current = find(id)
+        if (current != null) {
             val changed = transform(current)
-            if (changed != current) repository.update(changed)
+            if (changed != current) {
+                repository.update(changed)
+                skipPassedTime(id, before = current)
+            }
+        }
+        update()
+    }
+
+    /**
+     * Without this, a Reminder for the morning would notify the moment the user adds it in the evening.
+     * If it was due [before] the change as well, the alarm is only late, and it still has to notify.
+     */
+    private suspend fun skipPassedTime(id: Long, before: Reminder?) {
+        val now = now()
+        val changed = find(id) ?: return
+        if (changed.isToNotifyAt(now) && before?.isToNotifyAt(now) != true) {
+            repository.update(changed.copy(lastNotifiedOn = now.date))
         }
     }
 
+    private suspend fun find(id: Long): Reminder? = repository.reminders.first().find { it.id == id }
+
+    private suspend fun update() {
+        val now = now()
+        val reminders = repository.reminders.first().map { reminder ->
+            if (reminder.isToNotifyAt(now) && notifier.show(reminder)) {
+                reminder.copy(lastNotifiedOn = now.date).also { repository.update(it) }
+            } else {
+                reminder
+            }
+        }
+        reminders.filterNot { it.canHaveNotificationOn(now.date) }.forEach { notifier.dismiss(it.id) }
+        val next = reminders.filter(Reminder::enabled).minOfOrNull { it.nextUpdateAfter(now) }
+        if (next == null) alarm.cancel() else alarm.setFor(next.toKotlinInstant())
+    }
+
+    /** When the Reminder notifies next, or earlier than that, when its notification goes away with its Period. */
+    private fun Reminder.nextUpdateAfter(now: LocalNow): Instant {
+        val nextNotification = generateSequence(now.date) { it.plusDays(1) }
+            .filter { notifiesOn(it) }
+            .map { timeOn(it, now.zone) }
+            .first { it > now.instant }
+        if (!canHaveNotificationOn(now.date)) return nextNotification
+        val endOfPeriod = details.period.endOn(now.date).plusDays(1).atStartOfDay(now.zone).toInstant()
+        return minOf(nextNotification, endOfPeriod)
+    }
+
+    /** Whether the time of today's notification has come. */
+    private fun Reminder.isToNotifyAt(now: LocalNow): Boolean =
+        enabled && notifiesOn(now.date) && timeOn(now.date, now.zone) <= now.instant
+
+    private fun Reminder.notifiesOn(date: LocalDate): Boolean =
+        !isDoneOn(date) && isInWindow(date) && !hasNotifiedOn(date)
+
+    /**
+     * Whether the Reminder has already notified on [date]. The day after counts as well, because
+     * travelling west can take the phone back to the day before.
+     */
+    private fun Reminder.hasNotifiedOn(date: LocalDate): Boolean =
+        lastNotifiedOn == date || lastNotifiedOn == date.plusDays(1)
+
+    private fun Reminder.isInWindow(date: LocalDate): Boolean =
+        date > details.period.endOn(date).minusDays(details.windowDays.toLong())
+
+    /** A time that daylight saving time skips is moved by an hour, and the first one counts if there are two. */
+    private fun Reminder.timeOn(date: LocalDate, zone: ZoneId): Instant =
+        date.atTime(details.time).atZone(zone).toInstant()
+
+    /** Whether a notification of this Reminder, should there be one, still applies on [date]. */
+    private fun Reminder.canHaveNotificationOn(date: LocalDate): Boolean =
+        enabled && !isDoneOn(date) && lastNotifiedOn != null && lastNotifiedOn >= details.period.startOn(date)
+
+    private fun Reminder.doneOn(today: LocalDate): Reminder =
+        if (isDoneOn(today)) this else copy(lastDoneOn = today, previouslyDoneOn = lastDoneOn)
+
     private fun listed(reminders: List<Reminder>): List<ListedReminder> {
         val today = today()
-        return reminders.map { ListedReminder(it, open = !it.isDoneOn(today)) }.sortedByDescending(ListedReminder::open)
+        return reminders.map {
+            val open = !it.isDoneOn(today)
+            ListedReminder(it, open = open, due = it.enabled && open && it.isInWindow(today))
+        }.sortedWith(compareByDescending<ListedReminder> { it.reminder.enabled }.thenByDescending { it.enabledAndOpen })
     }
+
+    /** Among those that are turned off, being open makes no difference to the order. */
+    private val ListedReminder.enabledAndOpen: Boolean
+        get() = reminder.enabled && open
 
     /**
      * Whether the Reminder is done for the Period that contains [today]. A date after [today] counts
      * as well, because travelling west can take the phone back to the day before.
      */
-    private fun Reminder.isDoneOn(today: LocalDate): Boolean = lastDoneOn != null && lastDoneOn >= period.startOn(today)
+    private fun Reminder.isDoneOn(today: LocalDate): Boolean =
+        lastDoneOn != null && lastDoneOn >= details.period.startOn(today)
 
     /** The first day of the Period that contains [date]. */
     private fun Period.startOn(date: LocalDate): LocalDate = when (this) {
         Period.Week -> date.with(TemporalAdjusters.previousOrSame(calendar.firstDayOfWeek()))
         Period.Month -> date.withDayOfMonth(1)
         Period.Year -> date.withDayOfYear(1)
+    }
+
+    /** The last day of the Period that contains [date]. */
+    private fun Period.endOn(date: LocalDate): LocalDate = when (this) {
+        Period.Week -> startOn(date).plusWeeks(1).minusDays(1)
+        Period.Month -> date.with(TemporalAdjusters.lastDayOfMonth())
+        Period.Year -> date.with(TemporalAdjusters.lastDayOfYear())
     }
 
     /**
@@ -97,10 +224,51 @@ class Reminders(
         }
     }
 
-    private fun today(): LocalDate = clock.now().toJavaInstant().atZone(calendar.timeZone()).toLocalDate()
+    private fun today(): LocalDate = now().date
+
+    private fun now() = LocalNow(clock.now().toJavaInstant(), calendar.timeZone())
+
+    /** One point in time for a whole change, so that midnight cannot fall in the middle of it. */
+    private class LocalNow(val instant: Instant, val zone: ZoneId) {
+        val date: LocalDate = instant.atZone(zone).toLocalDate()
+    }
 
     companion object {
-        /** A Reminder cannot be saved without a name. */
+        private const val DEFAULT_DAYS_OF_WEEK = 2
+        private const val DEFAULT_DAYS_OF_MONTH = 7
+        private const val DEFAULT_DAYS_OF_YEAR = 30
+        private const val DEFAULT_HOUR = 18
+
+        /** What a new Reminder begins with. Only the name is missing. */
+        val NEW = ReminderDetails(
+            name = "",
+            period = Period.Month,
+            windowDays = defaultWindowDays(Period.Month),
+            time = LocalTime.of(DEFAULT_HOUR, 0)
+        )
+
+        /** Only valid details can be saved. */
+        fun isValid(details: ReminderDetails): Boolean =
+            isValidName(details.name) && isValidWindow(details.period, details.windowDays)
+
         fun isValidName(name: CharSequence): Boolean = name.isNotBlank()
+
+        fun isValidWindow(period: Period, days: Int): Boolean = days in 1..maxWindowDays(period)
+
+        /** The length of the Reminder Window until the user changes it. */
+        fun defaultWindowDays(period: Period): Int = when (period) {
+            Period.Week -> DEFAULT_DAYS_OF_WEEK
+            Period.Month -> DEFAULT_DAYS_OF_MONTH
+            Period.Year -> DEFAULT_DAYS_OF_YEAR
+        }
+
+        /** The length of the longest such Period. In a shorter one, it stands for all of it. */
+        fun maxWindowDays(period: Period): Int = when (period) {
+            Period.Week -> ChronoField.DAY_OF_WEEK
+            Period.Month -> ChronoField.DAY_OF_MONTH
+            Period.Year -> ChronoField.DAY_OF_YEAR
+        }.range().maximum.toInt()
+
+        private fun ReminderDetails.trimmed() = copy(name = name.trim())
     }
 }

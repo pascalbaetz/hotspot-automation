@@ -100,7 +100,7 @@
     <string name="session_turning_on_failed">Hotspot could not be turned on</string>
     <string name="session_turning_off_failed">Hotspot could not be turned off</string>
     <string name="back">Back</string>
-    <string name="reminders_empty" formatted="false">No Reminders yet. Write down what has to be done once a week, month or year, such as charging the car to 100%, and mark it as done here. When the next week, month or year begins, it is open again.</string>
+    <string name="reminders_empty" formatted="false">No Reminders yet. Write down what has to be done once a week, month or year, such as charging the car to 100%, and mark it as done here. The app reminds you towards the end. When the next week, month or year begins, it is open again.</string>
     <string name="reminder_add">Add Reminder</string>
     <string name="reminder_edit">Edit Reminder</string>
     <string name="reminder_delete">Delete Reminder</string>
@@ -116,4 +116,31 @@
     <string name="reminder_never_done">Never done</string>
     <string name="reminder_mark_as_done">Mark “%1$s” as done</string>
     <string name="save">Save</string>
+    <!-- What a screen reader says for a tab with a red dot -->
+    <string name="tab_due">%1$s, due now</string>
+    <!-- Followed by the number and one of the units below -->
+    <string name="reminder_window">Remind me in the last</string>
+    <string name="reminder_window_range">Up to %1$d, for all of it</string>
+    <plurals name="reminder_window_week">
+        <item quantity="one">day of the week</item>
+        <item quantity="other">days of the week</item>
+    </plurals>
+    <plurals name="reminder_window_month">
+        <item quantity="one">day of the month</item>
+        <item quantity="other">days of the month</item>
+    </plurals>
+    <plurals name="reminder_window_year">
+        <item quantity="one">day of the year</item>
+        <item quantity="other">days of the year</item>
+    </plurals>
+    <string name="reminder_time">Time of day</string>
+    <string name="reminder_time_about">At about %1$s</string>
+    <string name="ok">OK</string>
+    <string name="reminder_enabled">Notify about “%1$s”</string>
+    <string name="reminders_blocked">Android blocks the app\'s notifications, so it cannot remind you.</string>
+    <string name="notification_channel_reminders">Reminders</string>
+    <string name="notification_reminder_week">Still to be done this week</string>
+    <string name="notification_reminder_month">Still to be done this month</string>
+    <string name="notification_reminder_year">Still to be done this year</string>
+    <string name="notification_reminder_done">Done</string>
 </resources>

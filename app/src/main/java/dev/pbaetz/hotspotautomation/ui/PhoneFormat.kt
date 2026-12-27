@@ -2,6 +2,7 @@ package dev.pbaetz.hotspotautomation.ui
 
 import android.app.LocaleManager
 import android.content.Context
+import android.content.res.Configuration
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,4 +40,14 @@ fun phoneLocale(context: Context): Locale {
     val phone = context.getSystemService(LocaleManager::class.java)?.systemLocales?.get(0) ?: app
     if (phone.language == app.language) return phone
     return Locale.Builder().setLocale(phone).setLanguage(app.language).setScript(app.script).setVariant("").build()
+}
+
+/** Writes a time of day in the format of the phone, including its choice between 12 and 24 hours. */
+fun timeFormatter(context: Context): DateTimeFormatter =
+    dateTimeFormatter(phoneLocale(context), if (uses24Hours(context)) "Hm" else "hm")
+
+/** Without a choice by the user, this depends on the phone's region. */
+fun uses24Hours(context: Context): Boolean {
+    val configuration = Configuration(context.resources.configuration).apply { setLocale(phoneLocale(context)) }
+    return DateFormat.is24HourFormat(context.createConfigurationContext(configuration))
 }

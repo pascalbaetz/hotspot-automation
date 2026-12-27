@@ -1,6 +1,7 @@
 package dev.pbaetz.hotspotautomation.data
 
 import java.time.LocalDate
+import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -12,7 +13,7 @@ class DefaultReminderRepository @Inject constructor(database: AppDatabase) : Rem
 
     override val reminders: Flow<List<Reminder>> = dao.all().map { rows -> rows.map(ReminderEntity::toReminder) }
 
-    override suspend fun add(name: String, period: Period) = dao.insert(Reminder(NEW_ID, name, period).toEntity())
+    override suspend fun add(details: ReminderDetails): Long = dao.insert(Reminder(NEW_ID, details).toEntity())
 
     override suspend fun update(reminder: Reminder) = dao.update(reminder.toEntity())
 
@@ -26,16 +27,21 @@ class DefaultReminderRepository @Inject constructor(database: AppDatabase) : Rem
 
 private fun ReminderEntity.toReminder() = Reminder(
     id = id,
-    name = name,
-    period = period,
+    details = ReminderDetails(name, period, windowDays, LocalTime.parse(time)),
+    enabled = enabled,
     lastDoneOn = lastDoneOn?.let(LocalDate::parse),
-    previouslyDoneOn = previouslyDoneOn?.let(LocalDate::parse)
+    previouslyDoneOn = previouslyDoneOn?.let(LocalDate::parse),
+    lastNotifiedOn = lastNotifiedOn?.let(LocalDate::parse)
 )
 
 private fun Reminder.toEntity() = ReminderEntity(
     id = id,
-    name = name,
-    period = period,
+    name = details.name,
+    period = details.period,
+    windowDays = details.windowDays,
+    time = details.time.toString(),
+    enabled = enabled,
     lastDoneOn = lastDoneOn?.toString(),
-    previouslyDoneOn = previouslyDoneOn?.toString()
+    previouslyDoneOn = previouslyDoneOn?.toString(),
+    lastNotifiedOn = lastNotifiedOn?.toString()
 )

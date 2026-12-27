@@ -7,10 +7,11 @@ class FakeReminderRepository : ReminderRepository {
     override val reminders = MutableStateFlow<List<Reminder>>(emptyList())
     private var lastId = 0L
 
-    override suspend fun add(name: String, period: Period) {
+    override suspend fun add(details: ReminderDetails): Long {
         // Like Room, it suspends, so that other events can come in between.
         yield()
-        reminders.value += Reminder(++lastId, name, period)
+        reminders.value += Reminder(++lastId, details)
+        return lastId
     }
 
     override suspend fun update(reminder: Reminder) {

@@ -1,20 +1,18 @@
 package dev.pbaetz.hotspotautomation.ui.sessionhistory
 
 import android.content.Context
-import android.content.res.Configuration
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
-import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import dev.pbaetz.hotspotautomation.data.EndedSession
 import dev.pbaetz.hotspotautomation.ui.dateTimeFormatter
 import dev.pbaetz.hotspotautomation.ui.phoneLocale
 import dev.pbaetz.hotspotautomation.ui.rememberPhoneFormat
+import dev.pbaetz.hotspotautomation.ui.timeFormatter
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.util.Locale
 import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
@@ -28,11 +26,7 @@ class SessionFormat(context: Context) {
     private val locale = phoneLocale(context)
     private val dayFormat = dateTimeFormatter(locale, "EEEEdMMMMy")
     private val shortDayFormat = dateTimeFormatter(locale, "EEEdMMM")
-    private val timeFormat = dateTimeFormatter(
-        locale,
-        // Without a choice by the user, this depends on the locale of the context.
-        if (DateFormat.is24HourFormat(context.withLocale(locale))) "Hm" else "hm"
-    )
+    private val timeFormat = timeFormatter(context)
     private val durationFormat = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT)
 
     /** The day on which the Session started. */
@@ -62,6 +56,3 @@ class SessionFormat(context: Context) {
 
 @Composable
 fun rememberSessionFormat(): SessionFormat = rememberPhoneFormat(::SessionFormat)
-
-private fun Context.withLocale(locale: Locale): Context =
-    createConfigurationContext(Configuration(resources.configuration).apply { setLocale(locale) })
