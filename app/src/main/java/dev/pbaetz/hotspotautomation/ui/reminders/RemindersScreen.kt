@@ -35,9 +35,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Period
 import dev.pbaetz.hotspotautomation.data.Reminder
+import dev.pbaetz.hotspotautomation.data.ReminderDetails
 import dev.pbaetz.hotspotautomation.domain.ListedReminder
 import dev.pbaetz.hotspotautomation.domain.Prerequisite
 import dev.pbaetz.hotspotautomation.domain.Reminders
+import dev.pbaetz.hotspotautomation.notification.AndroidReminderNotifier
 import dev.pbaetz.hotspotautomation.ui.NotificationAccess
 import dev.pbaetz.hotspotautomation.ui.NotificationsBlocked
 import dev.pbaetz.hotspotautomation.ui.Page
@@ -60,7 +62,14 @@ fun RemindersScreen(viewModel: RemindersViewModel, onOpenStart: () -> Unit, modi
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     var editedId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val access = rememberNotificationAccess()
+    val access = rememberNotificationAccess(AndroidReminderNotifier.CHANNEL)
+
+    // Without the permission, the saved Reminder could not reach the user.
+    fun savingWith(save: (ReminderDetails) -> Unit): (ReminderDetails) -> Unit = { details ->
+        save(details)
+        access.requestPermission?.invoke()
+    }
+
     // Also runs after the permission dialog closes and when the user returns from the settings.
     LifecycleResumeEffect(viewModel) {
         viewModel.refresh()
@@ -79,10 +88,7 @@ fun RemindersScreen(viewModel: RemindersViewModel, onOpenStart: () -> Unit, modi
     if (adding) {
         ReminderSheet(
             reminder = null,
-            onSave = {
-                viewModel.add(it)
-                if (!access.allowed) access.requestPermission()
-            },
+            onSave = savingWith(viewModel::add),
             onDelete = {},
             onDismiss = { adding = false }
         )
@@ -90,10 +96,7 @@ fun RemindersScreen(viewModel: RemindersViewModel, onOpenStart: () -> Unit, modi
     uiState?.reminders?.find { it.reminder.id == editedId }?.let { (reminder) ->
         ReminderSheet(
             reminder = reminder,
-            onSave = {
-                viewModel.edit(reminder.id, it)
-                if (!access.allowed) access.requestPermission()
-            },
+            onSave = savingWith { viewModel.edit(reminder.id, it) },
             onDelete = { viewModel.delete(reminder.id) },
             onDismiss = { editedId = null }
         )
@@ -140,7 +143,9 @@ private fun RemindersScreen(
 private fun RemindersBlocked(access: NotificationAccess, modifier: Modifier = Modifier) {
     Card(modifier = modifier.fillMaxWidth()) {
         NotificationsBlocked(
-            text = stringResource(R.string.reminders_blocked),
+            text = stringResource(
+                if (access.requestPermission == null) R.string.reminders_channel_blocked else R.string.reminders_blocked
+            ),
             access = access,
             modifier = Modifier.padding(16.dp)
         )
@@ -251,7 +256,7 @@ private fun ReminderCard(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    text = stringResource(reminder.details.period.frequency),
+                    text = stringResource(reminder.details.period.oncePerPeriod),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -265,7 +270,7 @@ private fun ReminderCard(
     }
 }
 
-private val Period.frequency: Int
+private val Period.oncePerPeriod: Int
     get() = when (this) {
         Period.Week -> R.string.reminder_once_a_week
         Period.Month -> R.string.reminder_once_a_month

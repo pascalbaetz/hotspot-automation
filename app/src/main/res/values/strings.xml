@@ -143,6 +143,7 @@
     <string name="ok">OK</string>
     <string name="reminder_enabled">Notify about “%1$s”</string>
     <string name="reminders_blocked">Android blocks the app\'s notifications, so it cannot remind you.</string>
+    <string name="reminders_channel_blocked">Notifications about Reminders are turned off in Android\'s settings, so the app cannot remind you.</string>
     <string name="reminders_connection_unnoticed">The app cannot notice when you get in or out. Reminders for that only notify you on the last day.</string>
     <string name="reminders_no_trigger_device">No Trigger Device is chosen. Getting in and out means that it connects and disconnects.</string>
     <string name="notification_channel_reminders">Reminders</string>

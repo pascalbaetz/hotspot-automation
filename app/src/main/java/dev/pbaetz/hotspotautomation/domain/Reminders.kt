@@ -99,12 +99,13 @@ class Reminders(
     suspend fun markAsDone(id: Long) = change(id) { it.doneOn(today()) }
 
     /**
-     * Like [markAsDone], but does nothing if the notification is from an earlier Period, in case the
-     * alarm that should have removed it is late.
+     * Like [markAsDone], but does nothing if the notification, which was shown for [date], is from
+     * another Period. The alarm that should have removed it may be late, and the Reminder may have
+     * notified for the current Period since the tap.
      */
-    suspend fun markAsDoneFromNotification(id: Long) = change(id) {
+    suspend fun markAsDoneFromNotification(id: Long, date: LocalDate) = change(id) {
         val today = today()
-        if (it.canHaveNotificationOn(today)) it.doneOn(today) else it
+        if (it.enabled && it.isInPeriodOf(today, date)) it.doneOn(today) else it
     }
 
     /** Restores the date before the last one. Does nothing once the Period in which it was done is over. */
@@ -119,12 +120,11 @@ class Reminders(
             val previous = disconnection?.takeIf { it.address == address }
             gettingOut.cancel()
             disconnection = null
-            if (previous != null) {
-                // A short dropout: the user has not got out, and so is not getting in either.
-                if (clock.sinceBoot() - previous.at < GETTING_OUT_DELAY) return
+            if (previous != null && clock.sinceBoot() - previous.at >= GETTING_OUT_DELAY) {
                 // The phone slept through the end of the delay, so the timer has not fired yet.
                 update(Moment.GettingOut)
             }
+            // Also after a short dropout. The limit of one notification a day keeps that from annoying.
             update(Moment.GettingIn)
         }
     }
@@ -178,7 +178,7 @@ class Reminders(
         val now = now()
         val reminders = repository.reminders.first().map { reminder ->
             val toNotify = reminder.isToNotifyAt(now) || reminder.isToNotifyAbout(moment, now.date)
-            if (toNotify && notifier.show(reminder)) {
+            if (toNotify && notifier.show(reminder, now.date)) {
                 reminder.copy(lastNotifiedOn = now.date).also { repository.update(it) }
             } else {
                 reminder
@@ -230,7 +230,7 @@ class Reminders(
 
     /** Whether a notification of this Reminder, should there be one, still applies on [date]. */
     private fun Reminder.canHaveNotificationOn(date: LocalDate): Boolean =
-        enabled && !isDoneOn(date) && lastNotifiedOn != null && lastNotifiedOn >= details.period.startOn(date)
+        enabled && !isDoneOn(date) && isInPeriodOf(date, lastNotifiedOn)
 
     private fun Reminder.doneOn(today: LocalDate): Reminder =
         if (isDoneOn(today)) this else copy(lastDoneOn = today, previouslyDoneOn = lastDoneOn)
@@ -247,12 +247,16 @@ class Reminders(
     private val ListedReminder.enabledAndOpen: Boolean
         get() = reminder.enabled && open
 
+    /** Whether the Reminder is done for the Period that contains [today]. */
+    private fun Reminder.isDoneOn(today: LocalDate): Boolean = isInPeriodOf(today, lastDoneOn)
+
     /**
-     * Whether the Reminder is done for the Period that contains [today]. A date after [today] counts
-     * as well, because travelling west can take the phone back to the day before.
+     * Whether [date] counts for the Period that contains [today]. The day after [today] always does,
+     * because travelling west can take the phone back to the day before. Any other date in a later
+     * Period is from a clock that was wrong, and does not count.
      */
-    private fun Reminder.isDoneOn(today: LocalDate): Boolean =
-        lastDoneOn != null && lastDoneOn >= details.period.startOn(today)
+    private fun Reminder.isInPeriodOf(today: LocalDate, date: LocalDate?): Boolean = date != null &&
+        (date in details.period.startOn(today)..details.period.endOn(today) || date == today.plusDays(1))
 
     /** The first day of the Period that contains [date]. */
     private fun Period.startOn(date: LocalDate): LocalDate = when (this) {

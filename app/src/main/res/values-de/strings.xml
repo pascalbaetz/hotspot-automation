@@ -135,6 +135,7 @@
     <string name="ok">OK</string>
     <string name="reminder_enabled">An „%1$s“ erinnern</string>
     <string name="reminders_blocked">Android blockiert die Benachrichtigungen der App, sie kann dich also nicht erinnern.</string>
+    <string name="reminders_channel_blocked">Benachrichtigungen über Erinnerungen sind in den Android-Einstellungen ausgeschaltet, die App kann dich also nicht erinnern.</string>
     <string name="reminders_connection_unnoticed">Die App kann nicht bemerken, wenn du ein- oder aussteigst. Erinnerungen dafür melden sich nur am letzten Tag.</string>
     <string name="reminders_no_trigger_device">Es ist kein Auslösegerät ausgewählt. Als Ein- und Aussteigen zählt, dass es sich verbindet und trennt.</string>
     <string name="notification_channel_reminders">Erinnerungen</string>

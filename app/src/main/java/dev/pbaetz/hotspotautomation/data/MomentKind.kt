@@ -8,11 +8,11 @@ enum class MomentKind {
     GettingOut,
     TimeOfDay;
 
-    /** The [time] only counts for a time of day. */
-    fun at(time: LocalTime): Moment = when (this) {
+    /** The [time] only counts for a time of day, and must not be null then. */
+    fun at(time: LocalTime?): Moment = when (this) {
         GettingIn -> Moment.GettingIn
         GettingOut -> Moment.GettingOut
-        TimeOfDay -> Moment.TimeOfDay(time)
+        TimeOfDay -> Moment.TimeOfDay(checkNotNull(time))
     }
 }
 
