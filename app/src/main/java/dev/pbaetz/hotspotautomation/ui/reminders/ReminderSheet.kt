@@ -126,7 +126,10 @@ internal fun ReminderSheet(
                 onDelete = { closeAndThen(onDelete) }
             )
             NameField(name, focusAtFirst = reminder == null)
-            PeriodChoice(
+            SegmentedChoice(
+                title = stringResource(R.string.reminder_period),
+                options = Period.entries,
+                optionTitle = { stringResource(it.title) },
                 chosen = period,
                 onChoose = {
                     if (it != period) windowDays.setTextAndPlaceCursorAtEnd("${Reminders.defaultWindowDays(it)}")
@@ -186,23 +189,29 @@ private fun NameField(state: TextFieldState, focusAtFirst: Boolean, modifier: Mo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PeriodChoice(chosen: Period, onChoose: (Period) -> Unit, modifier: Modifier = Modifier) {
+private fun <T> SegmentedChoice(
+    title: String,
+    options: List<T>,
+    optionTitle: @Composable (T) -> String,
+    chosen: T,
+    onChoose: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.reminder_period), style = MaterialTheme.typography.titleSmall)
+        Text(title, style = MaterialTheme.typography.titleSmall)
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            Period.entries.forEachIndexed { index, period ->
+            options.forEachIndexed { index, option ->
                 SegmentedButton(
-                    selected = period == chosen,
-                    onClick = { onChoose(period) },
-                    shape = SegmentedButtonDefaults.itemShape(index, Period.entries.size)
-                ) { Text(stringResource(period.title)) }
+                    selected = option == chosen,
+                    onClick = { onChoose(option) },
+                    shape = SegmentedButtonDefaults.itemShape(index, options.size)
+                ) { Text(optionTitle(option)) }
             }
         }
     }
 }
 
 /** Explains getting in and out, and offers to change the [time] of day instead if that is chosen. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MomentChoice(
     chosen: MomentKind,
@@ -212,16 +221,13 @@ private fun MomentChoice(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.reminder_moment), style = MaterialTheme.typography.titleSmall)
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            MomentKind.entries.forEachIndexed { index, kind ->
-                SegmentedButton(
-                    selected = kind == chosen,
-                    onClick = { onChoose(kind) },
-                    shape = SegmentedButtonDefaults.itemShape(index, MomentKind.entries.size)
-                ) { Text(stringResource(kind.title)) }
-            }
-        }
+        SegmentedChoice(
+            title = stringResource(R.string.reminder_moment),
+            options = MomentKind.entries,
+            optionTitle = { stringResource(it.title) },
+            chosen = chosen,
+            onChoose = onChoose
+        )
         when (chosen) {
             MomentKind.GettingIn -> ConnectionExplanation(R.string.reminder_getting_in_explanation)
             MomentKind.GettingOut -> ConnectionExplanation(R.string.reminder_getting_out_explanation)

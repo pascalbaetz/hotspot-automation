@@ -27,19 +27,13 @@ class DefaultReminderRepository @Inject constructor(database: AppDatabase) : Rem
 
 private fun ReminderEntity.toReminder() = Reminder(
     id = id,
-    details = ReminderDetails(name, period, windowDays, moment(moment, time)),
+    details = ReminderDetails(name, period, windowDays, moment.at(time?.let(LocalTime::parse))),
     enabled = enabled,
     lastDoneOn = lastDoneOn?.let(LocalDate::parse),
     previouslyDoneOn = previouslyDoneOn?.let(LocalDate::parse),
     lastNotifiedOn = lastNotifiedOn?.let(LocalDate::parse),
     timePassedOn = timePassedOn?.let(LocalDate::parse)
 )
-
-private fun moment(kind: MomentKind, time: String?): Moment = when (kind) {
-    MomentKind.GettingIn -> Moment.GettingIn
-    MomentKind.GettingOut -> Moment.GettingOut
-    MomentKind.TimeOfDay -> Moment.TimeOfDay(LocalTime.parse(checkNotNull(time)))
-}
 
 private fun Reminder.toEntity() = ReminderEntity(
     id = id,

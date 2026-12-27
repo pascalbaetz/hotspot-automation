@@ -27,7 +27,7 @@ fun NotificationsSection(enabled: Boolean, onChange: (Boolean) -> Unit, modifier
             checked = enabled,
             onChange = {
                 onChange(it)
-                if (it && !access.allowed) access.requestPermission()
+                if (it) access.requestPermission?.invoke()
             }
         )
         if (enabled && !access.allowed) {

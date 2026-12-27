@@ -25,32 +25,40 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.pbaetz.hotspotautomation.R
+import dev.pbaetz.hotspotautomation.notification.isChannelBlocked
 
-/** Whether Android lets the app show notifications, and how the user can change that. */
+/** Whether Android lets the app show certain notifications, and how the user can change that. */
 @Immutable
 data class NotificationAccess(
-    /** Covers the permission as well as notifications turned off in Android's settings. */
+    /** Covers the permission as well as notifications or their channel turned off in Android's settings. */
     val allowed: Boolean,
-    val requestPermission: () -> Unit,
-    /** Null as long as asking for the permission may still help. */
+    /** Null unless Android blocks all of the app's notifications, because it changes nothing else. */
+    val requestPermission: (() -> Unit)?,
+    /** Null as long as asking for the permission may still help, and while the notifications are allowed. */
     val openSettings: (() -> Unit)?
 )
 
-/** Follows changes that the user makes in Android's settings. */
+/**
+ * Follows changes that the user makes in Android's settings. With a [channel], the notifications are
+ * only allowed if the user has not turned that one off either.
+ */
 @Composable
-fun rememberNotificationAccess(): NotificationAccess {
+fun rememberNotificationAccess(channel: String? = null): NotificationAccess {
     val context = LocalContext.current
     val notificationManager = remember(context) { NotificationManagerCompat.from(context) }
-    var allowed by remember { mutableStateOf(notificationManager.areNotificationsEnabled()) }
+    fun isChannelBlocked() = channel != null && notificationManager.isChannelBlocked(channel)
+    var appAllowed by remember { mutableStateOf(notificationManager.areNotificationsEnabled()) }
+    var channelBlocked by remember { mutableStateOf(isChannelBlocked()) }
     // Also runs when the user returns from the settings.
-    LifecycleResumeEffect(notificationManager) {
-        allowed = notificationManager.areNotificationsEnabled()
+    LifecycleResumeEffect(notificationManager, channel) {
+        appAllowed = notificationManager.areNotificationsEnabled()
+        channelBlocked = isChannelBlocked()
         onPauseOrDispose {}
     }
     // After repeated denials, Android ignores further requests, and only the settings still help.
     var denied by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        allowed = notificationManager.areNotificationsEnabled()
+        appAllowed = notificationManager.areNotificationsEnabled()
         denied = !granted
     }
     val openSettings = {
@@ -59,10 +67,22 @@ fun rememberNotificationAccess(): NotificationAccess {
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         )
     }
+    val openChannelSettings = {
+        context.startActivity(
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, channel)
+        )
+    }
+    val requestPermission = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     return NotificationAccess(
-        allowed = allowed,
-        requestPermission = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-        openSettings = if (denied) openSettings else null
+        allowed = appAllowed && !channelBlocked,
+        requestPermission = if (appAllowed) null else requestPermission,
+        openSettings = when {
+            !appAllowed -> if (denied) openSettings else null
+            channelBlocked -> openChannelSettings
+            else -> null
+        }
     )
 }
 
@@ -71,8 +91,10 @@ fun rememberNotificationAccess(): NotificationAccess {
 fun NotificationsBlocked(text: String, access: NotificationAccess, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-        Button(onClick = access.requestPermission) {
-            Text(stringResource(R.string.notifications_allow))
+        if (access.requestPermission != null) {
+            Button(onClick = access.requestPermission) {
+                Text(stringResource(R.string.notifications_allow))
+            }
         }
         if (access.openSettings != null) {
             OutlinedButton(onClick = access.openSettings) {

@@ -10,6 +10,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.pbaetz.hotspotautomation.di.ApplicationScope
 import dev.pbaetz.hotspotautomation.domain.Reminders
 import dev.pbaetz.hotspotautomation.handleAsync
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -32,7 +33,8 @@ class ReminderReceiver : BroadcastReceiver() {
         when (intent.action) {
             ACTION_DONE -> {
                 val id = intent.getLongExtra(EXTRA_REMINDER_ID, NO_ID)
-                handleAsync(dependencies.scope()) { reminders.markAsDoneFromNotification(id) }
+                val date = LocalDate.parse(intent.getStringExtra(EXTRA_DATE))
+                handleAsync(dependencies.scope()) { reminders.markAsDoneFromNotification(id, date) }
             }
 
             ACTION_ALARM,
@@ -49,6 +51,9 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_ALARM = "dev.pbaetz.hotspotautomation.REMINDER_ALARM"
         const val ACTION_DONE = "dev.pbaetz.hotspotautomation.REMINDER_DONE"
         const val EXTRA_REMINDER_ID = "reminderId"
+
+        /** The date for which the notification was shown, as ISO 8601 text. */
+        const val EXTRA_DATE = "date"
 
         /** Room's ids begin with 1. */
         private const val NO_ID = 0L
