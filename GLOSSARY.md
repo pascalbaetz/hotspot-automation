@@ -5,7 +5,7 @@ Turns the phone's Wi-Fi hotspot on while a chosen Bluetooth device is connected,
 ## Language
 
 **Trigger Device**:
-The single bonded Bluetooth device whose connection drives the Automation.
+A bonded Bluetooth device that the user has chosen to drive the Automation with its connection. The app remembers every one chosen so far, but at most one is active; "the Trigger Device" always means the active one.
 _Avoid_: Selected device, target device, saved device
 
 **Automation**:
@@ -15,6 +15,10 @@ _Avoid_: Service, trigger, job
 **Session**:
 The period from the Trigger Device connecting until it has stayed disconnected for the whole Grace Period. Choosing a different Trigger Device, pausing the Automation or restarting the phone also ends it; a restart of the app process does not.
 _Avoid_: Connection, trip
+
+**Session History**:
+The ended Sessions that the app remembers, each with its Trigger Device and whether the Automation managed to switch the hotspot. A running Session is not part of it.
+_Avoid_: Log, trips, drive log
 
 **Grace Period**:
 The 30 seconds after the Trigger Device disconnects during which a reconnect continues the same Session.
@@ -35,3 +39,19 @@ _Avoid_: Requirement, precondition, setup step
 **Test**:
 A trial run, started by the user, of switching the hotspot, to see whether that still works: after 10 seconds it switches the hotspot to the opposite state and back. It is not a Session and never creates an Owned Hotspot. A Session takes precedence: the Trigger Device connecting cancels a Test that has not begun, or waits until a running one has restored the hotspot.
 _Avoid_: Self-test, dry run, check
+
+**Reminder**:
+A recurring task that the user has written down and marks as done themselves, such as charging the car to 100%. It is open until it is done for the current Period; a Period that passes without it lapses. It works even while the Automation is paused.
+_Avoid_: Task, to-do, alarm, hint
+
+**Period**:
+The calendar week, month or year in which a Reminder has to be done once. When a new one begins, the Reminder is open again.
+_Avoid_: Interval, cycle, frequency
+
+**Moment**:
+When on a day a Reminder notifies the user: when the Trigger Device connects, when it has stayed disconnected for 30 seconds, or at a set time. A Moment does not depend on a Session.
+_Avoid_: Trigger, event, schedule
+
+**Reminder Window**:
+The last days of a Period, up to all of it, in which an open Reminder notifies the user, at most once a day. On the last day it does so even if the Trigger Device never connects or disconnects.
+_Avoid_: Lead time, deadline, minimum gap
