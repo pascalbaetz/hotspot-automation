@@ -6,22 +6,27 @@ import androidx.compose.ui.graphics.Color
 // number is lighter.
 
 val Navy = Color(0xFF070F2E)
-val Navy5 = Color(0xFF040A22)
-val Navy15 = Color(0xFF0C1538)
-val Navy20 = Color(0xFF111B42)
 val Navy25 = Color(0xFF1A254F)
-val Navy30 = Color(0xFF24305D)
-val Navy35 = Color(0xFF2D3A69)
-val Navy40 = Color(0xFF3D4A75)
 val Navy45 = Color(0xFF434C6B)
 val Navy50 = Color(0xFF6E7797)
-val Navy60 = Color(0xFF8A95B8)
 val Navy80 = Color(0xFFC0C9E4)
 val Navy85 = Color(0xFFD6DCEE)
 val Navy90 = Color(0xFFE1E6F4)
 val Navy93 = Color(0xFFE8ECF8)
 val Navy95 = Color(0xFFEFF2FB)
 val Navy98 = Color(0xFFF5F7FD)
+
+// Neutral greys for the surfaces of the dark theme, whose background is black. The number is the
+// approximate lightness in percent.
+val Gray6 = Color(0xFF0F0F0F)
+val Gray8 = Color(0xFF161616)
+val Gray10 = Color(0xFF1A1A1A)
+val Gray12 = Color(0xFF1F1F1F)
+val Gray20 = Color(0xFF2E2E2E)
+val Gray30 = Color(0xFF474747)
+val Gray60 = Color(0xFF949494)
+val Gray80 = Color(0xFFC8C8C8)
+val Gray90 = Color(0xFFE3E3E3)
 
 val Green = Color(0xFF0AF8BD)
 val Green30 = Color(0xFF00513D)
