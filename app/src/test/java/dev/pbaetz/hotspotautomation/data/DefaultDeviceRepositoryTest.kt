@@ -4,11 +4,6 @@ import android.database.SQLException
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.room3.Room
 import androidx.room3.executeSQL
 import androidx.room3.useReaderConnection
@@ -115,27 +110,28 @@ class DefaultDeviceRepositoryTest {
     }
 
     @Test
-    fun `after the update from 0_1_0, no Trigger Device is chosen, no Session runs and the settings are kept`() =
-        runTest {
-            saveSettingsOfVersion010()
+    fun `the settings survive a restart`() = runTest {
+        val repository = startProcess()
+        repository.setAutomationEnabled(false)
+        repository.setNotificationsEnabled(false)
 
-            val repository = startProcess()
+        val restarted = startProcess()
 
-            assertNull(repository.triggerDevice.first())
-            assertFalse(repository.notificationsEnabled.first())
-            assertEquals(FailedToggle(Toggle.TurnOff, SwitchFailure.TileNotFound), repository.lastFailedToggle.first())
-            // The update ends a running Session, because its Trigger Device is no longer the chosen one.
-            assertNull(repository.session.first())
-        }
+        assertFalse(restarted.automationEnabled.first())
+        assertFalse(restarted.notificationsEnabled.first())
+    }
 
     @Test
-    fun `after the update from 0_1_0, the device can be chosen once more`() = runTest {
-        saveSettingsOfVersion010()
-        val repository = startProcess()
+    fun `the last failed toggle survives a restart until it is removed`() = runTest {
+        val failed = FailedToggle(Toggle.TurnOff, SwitchFailure.TileNotFound)
+        startProcess().saveLastFailedToggle(failed)
 
-        repository.setTriggerDevice(CAR)
+        val restarted = startProcess()
+        val kept = restarted.lastFailedToggle.first()
+        restarted.saveLastFailedToggle(null)
 
-        assertEquals(CAR, repository.triggerDevice.first())
+        assertEquals(failed, kept)
+        assertNull(restarted.lastFailedToggle.first())
     }
 
     @Test
@@ -298,28 +294,6 @@ class DefaultDeviceRepositoryTest {
             startedAt,
             outcome
         )
-
-    /**
-     * Leaves the DataStore file as version 0.1.0 does, which kept the Trigger Device in it as well. The
-     * keys are spelled out, so that renaming one in the repository fails here.
-     */
-    private suspend fun saveSettingsOfVersion010() {
-        startProcess()
-        checkNotNull(process).dataStore.edit { preferences ->
-            preferences[stringPreferencesKey("trigger_device_address")] = CAR.address
-            preferences[stringPreferencesKey("trigger_device_name")] = CAR.name
-            preferences[booleanPreferencesKey("notifications_enabled")] = false
-            preferences[intPreferencesKey("session_boot_count")] = 7
-            preferences[stringPreferencesKey("session_trigger_device_address")] = CAR.address
-            preferences[stringPreferencesKey("session_ownership")] = "Owned"
-            preferences[longPreferencesKey("session_disconnected_at_millis")] = 90_000
-            preferences[stringPreferencesKey("last_failed_toggle")] = "TurnOff"
-            preferences[stringPreferencesKey("last_failed_toggle_reason")] = "TileNotFound"
-        }
-        stopProcess()
-        // 0.1.0 has no database yet.
-        folder.root.listFiles { file -> file.name.startsWith(DATABASE) }?.forEach(File::delete)
-    }
 
     /** Stands in for anything that interrupts the change, such as a full disk or the process dying. */
     private suspend fun rejectNewRows() = checkNotNull(process).database.useWriterConnection {

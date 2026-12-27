@@ -58,8 +58,6 @@ class DefaultDeviceRepository @Inject constructor(
 
     override val session: Flow<SessionRecord?> = dataStore.data
         .map { preferences ->
-            // Version 0.1.0 kept no id, start and outcome. A Session that it started ends with the update,
-            // because no Trigger Device is chosen after that, so it counts as none right away.
             val id = preferences[SESSION_ID]?.let(UUID::fromString)
             val startedAt = preferences[SESSION_STARTED_AT_MILLIS]?.let(Instant::fromEpochMilliseconds)
             val outcome = StoredOutcome.entries.find { it.name == preferences[SESSION_OUTCOME] }?.withReason(
@@ -109,11 +107,9 @@ class DefaultDeviceRepository @Inject constructor(
 
     override val lastFailedToggle: Flow<FailedToggle?> = dataStore.data
         .map { preferences ->
-            Toggle.entries.find { it.name == preferences[LAST_FAILED_TOGGLE] }?.let { toggle ->
-                // Failures saved before the reason was recorded have none.
-                val reason = SwitchFailure.entries.find { it.name == preferences[LAST_FAILED_TOGGLE_REASON] }
-                FailedToggle(toggle, reason ?: SwitchFailure.NoResponse)
-            }
+            val toggle = Toggle.entries.find { it.name == preferences[LAST_FAILED_TOGGLE] }
+            val reason = SwitchFailure.entries.find { it.name == preferences[LAST_FAILED_TOGGLE_REASON] }
+            if (toggle == null || reason == null) null else FailedToggle(toggle, reason)
         }
         .distinctUntilChanged()
 
