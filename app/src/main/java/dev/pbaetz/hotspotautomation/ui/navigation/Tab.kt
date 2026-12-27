@@ -15,7 +15,12 @@ data object StartNavKey : NavKey
 data object SettingsNavKey : NavKey
 
 /** The tabs in the order of the navigation bar. The app opens on the first one. */
-enum class Tab(val key: NavKey, @param:DrawableRes val icon: Int, @param:StringRes val title: Int) {
-    Start(StartNavKey, R.drawable.ic_home, R.string.tab_start),
-    Settings(SettingsNavKey, R.drawable.ic_settings, R.string.tab_settings)
+enum class Tab(
+    val key: NavKey,
+    @param:DrawableRes val icon: Int,
+    @param:DrawableRes val selectedIcon: Int,
+    @param:StringRes val title: Int
+) {
+    Start(StartNavKey, R.drawable.ic_home, R.drawable.ic_home_filled, R.string.tab_start),
+    Settings(SettingsNavKey, R.drawable.ic_settings, R.drawable.ic_settings_filled, R.string.tab_settings)
 }
