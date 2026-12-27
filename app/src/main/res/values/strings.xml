@@ -78,4 +78,17 @@
     <string name="switch_failure_accessibility_service">The accessibility service was not running.</string>
     <string name="switch_failure_tile_not_found">The hotspot tile is not among the active Quick Settings tiles. Open Quick Settings, tap the pencil and drag Hotspot to the active tiles.</string>
     <string name="switch_failure_no_response">The hotspot did not switch in time.</string>
+    <string name="last_session_title">Last Session</string>
+    <string name="last_session_none">None yet</string>
+    <!-- The day, and the times at which the Session started and ended -->
+    <string name="last_session_time" translatable="false">%1$s, %2$s – %3$s</string>
+    <string name="session_history_title">Session History</string>
+    <string name="session_history_open">Open Session History</string>
+    <string name="session_history_empty">No Sessions yet. Each one appears here once it has ended.</string>
+    <string name="session_times" translatable="false">%1$s – %2$s</string>
+    <string name="session_turned_on">Hotspot turned on</string>
+    <string name="session_already_on">Hotspot was already on</string>
+    <string name="session_turning_on_failed">Hotspot could not be turned on</string>
+    <string name="session_turning_off_failed">Hotspot could not be turned off</string>
+    <string name="back">Back</string>
 </resources>

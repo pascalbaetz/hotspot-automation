@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "0ecf81e916bf6159783597d807827499",
+    "identityHash": "08ef8858f0742878c6c00a8cf8c5569a",
     "entities": [
       {
         "tableName": "trigger_devices",
@@ -33,11 +33,76 @@
             "address"
           ]
         }
+      },
+      {
+        "tableName": "sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`startedAtMillis` INTEGER NOT NULL, `endedAtMillis` INTEGER NOT NULL, `triggerDeviceAddress` TEXT NOT NULL, `outcome` TEXT NOT NULL, `failureReason` TEXT, PRIMARY KEY(`startedAtMillis`), FOREIGN KEY(`triggerDeviceAddress`) REFERENCES `trigger_devices`(`address`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "startedAtMillis",
+            "columnName": "startedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedAtMillis",
+            "columnName": "endedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "triggerDeviceAddress",
+            "columnName": "triggerDeviceAddress",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "failureReason",
+            "columnName": "failureReason",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "startedAtMillis"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sessions_triggerDeviceAddress",
+            "unique": false,
+            "columnNames": [
+              "triggerDeviceAddress"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sessions_triggerDeviceAddress` ON `${TABLE_NAME}` (`triggerDeviceAddress`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "trigger_devices",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "triggerDeviceAddress"
+            ],
+            "referencedColumns": [
+              "address"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0ecf81e916bf6159783597d807827499')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '08ef8858f0742878c6c00a8cf8c5569a')"
     ]
   }
 }

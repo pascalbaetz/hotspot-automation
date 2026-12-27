@@ -12,6 +12,7 @@ import dev.pbaetz.hotspotautomation.bluetooth.PairedDevicesSource
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -64,14 +65,22 @@ class DefaultDeviceRepository @Inject constructor(
                 bootCount = bootCount,
                 triggerDeviceAddress = address,
                 ownership = ownership,
-                disconnectedAt = preferences[SESSION_DISCONNECTED_AT_MILLIS]?.milliseconds
+                disconnectedAt = preferences[SESSION_DISCONNECTED_AT_MILLIS]?.milliseconds,
+                startedAt = preferences[SESSION_STARTED_AT_MILLIS]?.let(Instant::fromEpochMilliseconds),
+                outcome = StoredOutcome.entries.find { it.name == preferences[SESSION_OUTCOME] }?.withReason(
+                    SwitchFailure.entries.find { it.name == preferences[SESSION_OUTCOME_REASON] }
+                )
             )
         }
         .distinctUntilChanged()
 
     override suspend fun saveSession(session: SessionRecord?) {
         dataStore.edit { preferences ->
+            // Not every Session has these.
             preferences.remove(SESSION_DISCONNECTED_AT_MILLIS)
+            preferences.remove(SESSION_STARTED_AT_MILLIS)
+            preferences.remove(SESSION_OUTCOME)
+            preferences.remove(SESSION_OUTCOME_REASON)
             if (session == null) {
                 preferences.remove(SESSION_BOOT_COUNT)
                 preferences.remove(SESSION_TRIGGER_DEVICE_ADDRESS)
@@ -81,6 +90,9 @@ class DefaultDeviceRepository @Inject constructor(
                 preferences[SESSION_TRIGGER_DEVICE_ADDRESS] = session.triggerDeviceAddress
                 preferences[SESSION_OWNERSHIP] = session.ownership.name
                 session.disconnectedAt?.let { preferences[SESSION_DISCONNECTED_AT_MILLIS] = it.inWholeMilliseconds }
+                session.startedAt?.let { preferences[SESSION_STARTED_AT_MILLIS] = it.toEpochMilliseconds() }
+                session.outcome?.let { preferences[SESSION_OUTCOME] = it.stored.name }
+                session.outcome?.failureReason?.let { preferences[SESSION_OUTCOME_REASON] = it.name }
             }
         }
     }
@@ -114,6 +126,9 @@ class DefaultDeviceRepository @Inject constructor(
         val SESSION_TRIGGER_DEVICE_ADDRESS = stringPreferencesKey("session_trigger_device_address")
         val SESSION_OWNERSHIP = stringPreferencesKey("session_ownership")
         val SESSION_DISCONNECTED_AT_MILLIS = longPreferencesKey("session_disconnected_at_millis")
+        val SESSION_STARTED_AT_MILLIS = longPreferencesKey("session_started_at_millis")
+        val SESSION_OUTCOME = stringPreferencesKey("session_outcome")
+        val SESSION_OUTCOME_REASON = stringPreferencesKey("session_outcome_reason")
         val LAST_FAILED_TOGGLE = stringPreferencesKey("last_failed_toggle")
         val LAST_FAILED_TOGGLE_REASON = stringPreferencesKey("last_failed_toggle_reason")
     }

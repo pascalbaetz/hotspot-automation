@@ -3,7 +3,9 @@ package dev.pbaetz.hotspotautomation.data
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 
-@Database(entities = [TriggerDeviceEntity::class], version = 1)
+@Database(entities = [TriggerDeviceEntity::class, SessionEntity::class], version = 1)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun triggerDeviceDao(): TriggerDeviceDao
+
+    abstract fun sessionDao(): SessionDao
 }

@@ -3,6 +3,7 @@ package dev.pbaetz.hotspotautomation.ui.start
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
 import dev.pbaetz.hotspotautomation.data.FakeHintRepository
+import dev.pbaetz.hotspotautomation.data.FakeSessionHistoryRepository
 import dev.pbaetz.hotspotautomation.data.PairedDevices
 import dev.pbaetz.hotspotautomation.domain.FakeDeviceConnections
 import dev.pbaetz.hotspotautomation.domain.FakeHotspotController
@@ -32,6 +33,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class StartViewModelTest {
     private val repository = FakeDeviceRepository()
+    private val history = FakeSessionHistoryRepository(CAR)
     private val hints = FakeHintRepository()
     private val prerequisites = FakePrerequisites()
     private val hotspot = FakeHotspotController()
@@ -233,6 +235,7 @@ class StartViewModelTest {
 
     private fun TestScope.viewModel() = StartViewModel(
         repository,
+        history,
         hints,
         prerequisites,
         {},
@@ -247,6 +250,7 @@ class StartViewModelTest {
             hotspot,
             FakeNotifier(),
             repository,
+            history,
             FakeDeviceConnections(),
             prerequisites,
             FakePhoneClock(testScheduler),

@@ -15,11 +15,13 @@ import androidx.navigation3.ui.NavDisplay
 import dev.pbaetz.hotspotautomation.ui.navigation.FloatingNavigationBar
 import dev.pbaetz.hotspotautomation.ui.navigation.FloatingNavigationBarOffset
 import dev.pbaetz.hotspotautomation.ui.navigation.Navigator
+import dev.pbaetz.hotspotautomation.ui.navigation.SessionHistoryNavKey
 import dev.pbaetz.hotspotautomation.ui.navigation.SettingsNavKey
 import dev.pbaetz.hotspotautomation.ui.navigation.StartNavKey
 import dev.pbaetz.hotspotautomation.ui.navigation.Tab
 import dev.pbaetz.hotspotautomation.ui.navigation.rememberNavigationState
 import dev.pbaetz.hotspotautomation.ui.navigation.toEntries
+import dev.pbaetz.hotspotautomation.ui.sessionhistory.SessionHistoryScreen
 import dev.pbaetz.hotspotautomation.ui.settings.SettingsScreen
 import dev.pbaetz.hotspotautomation.ui.start.StartScreen
 
@@ -32,7 +34,7 @@ fun HotspotAutomationContent(modifier: Modifier = Modifier) {
     val navigator = remember(navigationState) { Navigator(navigationState) }
     Box(modifier = modifier.fillMaxSize()) {
         NavDisplay(
-            entries = navigationState.toEntries(pageProvider),
+            entries = navigationState.toEntries(remember(navigator) { pageProvider(navigator) }),
             onBack = navigator::goBack
         )
         FloatingNavigationBar(
@@ -48,7 +50,10 @@ fun HotspotAutomationContent(modifier: Modifier = Modifier) {
 }
 
 /** Maps every key to its page. */
-private val pageProvider = entryProvider<NavKey> {
-    entry<StartNavKey> { StartScreen(hiltViewModel()) }
+private fun pageProvider(navigator: Navigator) = entryProvider<NavKey> {
+    entry<StartNavKey> {
+        StartScreen(hiltViewModel(), onOpenSessionHistory = { navigator.navigate(SessionHistoryNavKey) })
+    }
+    entry<SessionHistoryNavKey> { SessionHistoryScreen(hiltViewModel(), onBack = navigator::goBack) }
     entry<SettingsNavKey> { SettingsScreen(hiltViewModel()) }
 }

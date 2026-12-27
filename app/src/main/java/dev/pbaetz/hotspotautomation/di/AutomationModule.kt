@@ -7,6 +7,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.pbaetz.hotspotautomation.AndroidPhoneClock
 import dev.pbaetz.hotspotautomation.bluetooth.BluetoothDeviceConnections
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
+import dev.pbaetz.hotspotautomation.data.SessionHistoryRepository
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
 import dev.pbaetz.hotspotautomation.hotspot.AccessibilityHotspotController
 import dev.pbaetz.hotspotautomation.hotspot.AndroidPrerequisites
@@ -30,10 +31,11 @@ object AutomationModule {
         hotspot: AccessibilityHotspotController,
         notifier: AndroidNotifier,
         deviceRepository: DeviceRepository,
+        history: SessionHistoryRepository,
         connections: BluetoothDeviceConnections,
         prerequisites: AndroidPrerequisites,
         clock: AndroidPhoneClock,
         @ApplicationScope scope: CoroutineScope
     ): HotspotAutomation =
-        HotspotAutomation(hotspot, notifier, deviceRepository, connections, prerequisites, clock, scope)
+        HotspotAutomation(hotspot, notifier, deviceRepository, history, connections, prerequisites, clock, scope)
 }

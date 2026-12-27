@@ -10,6 +10,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object StartNavKey : NavKey
 
+/** The Session History, a page in the Start tab. */
+@Serializable
+data object SessionHistoryNavKey : NavKey
+
 /** The first page of the Settings tab. */
 @Serializable
 data object SettingsNavKey : NavKey
