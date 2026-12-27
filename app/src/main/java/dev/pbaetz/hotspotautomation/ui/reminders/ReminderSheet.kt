@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.then
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -17,13 +21,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,17 +46,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Period
 import dev.pbaetz.hotspotautomation.data.Reminder
+import dev.pbaetz.hotspotautomation.data.ReminderDetails
 import dev.pbaetz.hotspotautomation.domain.Reminders
+import dev.pbaetz.hotspotautomation.ui.rememberPhoneFormat
+import dev.pbaetz.hotspotautomation.ui.timeFormatter
+import dev.pbaetz.hotspotautomation.ui.uses24Hours
+import java.time.LocalTime
 import kotlinx.coroutines.launch
 
 /** Edits the [reminder], or adds a new one if it is null. Closes itself after saving or deleting. */
@@ -54,7 +73,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ReminderSheet(
     reminder: Reminder?,
-    onSave: (name: String, period: Period) -> Unit,
+    onSave: (ReminderDetails) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -64,8 +83,13 @@ internal fun ReminderSheet(
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
         )
     val scope = rememberCoroutineScope()
-    val name = rememberTextFieldState(reminder?.name.orEmpty())
-    var period by rememberSaveable { mutableStateOf(reminder?.period ?: Period.Month) }
+    val initial = reminder?.details ?: Reminders.NEW
+    val name = rememberTextFieldState(initial.name)
+    var period by rememberSaveable { mutableStateOf(initial.period) }
+    val windowDays = rememberTextFieldState(initial.windowDays.toString())
+    var time by rememberSaveable { mutableStateOf(initial.time) }
+    // Without a number, no number of days is valid.
+    val details = ReminderDetails(name.text.toString(), period, windowDays.text.toString().toIntOrNull() ?: 0, time)
     // A second tap while the sheet slides out must not save again.
     var closing by remember { mutableStateOf(false) }
 
@@ -91,14 +115,19 @@ internal fun ReminderSheet(
                 onDelete = { closeAndThen(onDelete) }
             )
             NameField(name, focusAtFirst = reminder == null)
-            PeriodChoice(period, onChoose = { period = it })
+            PeriodChoice(
+                chosen = period,
+                onChoose = {
+                    if (it != period) windowDays.setTextAndPlaceCursorAtEnd("${Reminders.defaultWindowDays(it)}")
+                    period = it
+                }
+            )
+            WindowDaysField(windowDays, details)
+            TimeChoice(time, onChoose = { time = it })
             Button(
-                onClick = {
-                    val newName = name.text.toString()
-                    closeAndThen { onSave(newName, period) }
-                },
+                onClick = { closeAndThen { onSave(details) } },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !closing && Reminders.isValidName(name.text)
+                enabled = !closing && Reminders.isValid(details)
             ) { Text(stringResource(R.string.save)) }
         }
     }
@@ -160,6 +189,84 @@ private fun PeriodChoice(chosen: Period, onChoose: (Period) -> Unit, modifier: M
         }
     }
 }
+
+/** Together with its label and suffix, it reads like "Remind me in the last 7 days of the month". */
+@Composable
+private fun WindowDaysField(state: TextFieldState, details: ReminderDetails, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        state = state,
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.reminder_window)) },
+        suffix = { Text(pluralStringResource(details.period.windowUnit, details.windowDays)) },
+        supportingText = {
+            Text(stringResource(R.string.reminder_window_range, Reminders.maxWindowDays(details.period)))
+        },
+        isError = !Reminders.isValidWindow(details.period, details.windowDays),
+        inputTransformation = DigitsOnly,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        lineLimits = TextFieldLineLimits.SingleLine
+    )
+}
+
+/** Three are enough for the days of a year. */
+private val DigitsOnly = InputTransformation.maxLength(3).then {
+    if (!asCharSequence().all(Char::isDigit)) revertAllChanges()
+}
+
+@Composable
+private fun TimeChoice(time: LocalTime, onChoose: (LocalTime) -> Unit, modifier: Modifier = Modifier) {
+    val timeFormat = rememberPhoneFormat(::timeFormatter)
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.reminder_time), style = MaterialTheme.typography.titleSmall)
+        OutlinedButton(onClick = { choosing = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.reminder_time_about, timeFormat.format(time)))
+        }
+    }
+    if (choosing) {
+        TimeDialog(
+            time = time,
+            onChoose = {
+                choosing = false
+                onChoose(it)
+            },
+            onDismiss = { choosing = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(time: LocalTime, onChoose: (LocalTime) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberTimePickerState(
+        initialHour = time.hour,
+        initialMinute = time.minute,
+        is24Hour = rememberPhoneFormat(::uses24Hours)
+    )
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    TimePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { onChoose(LocalTime.of(state.hour, state.minute)) }) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+        title = { Text(stringResource(R.string.reminder_time), modifier = Modifier.padding(bottom = 16.dp)) },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    ) {
+        // The clock face does not fit on a phone held sideways.
+        if (windowHeight > ClockFaceMinHeight) TimePicker(state) else TimeInput(state)
+    }
+}
+
+private val ClockFaceMinHeight = 500.dp
+
+private val Period.windowUnit: Int
+    get() = when (this) {
+        Period.Week -> R.plurals.reminder_window_week
+        Period.Month -> R.plurals.reminder_window_month
+        Period.Year -> R.plurals.reminder_window_year
+    }
 
 private val Period.title: Int
     get() = when (this) {

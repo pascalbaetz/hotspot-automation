@@ -43,3 +43,6 @@ val NavyBlue30 = Color(0xFF243F73)
 val NavyBlue40 = Color(0xFF2F4F8C)
 val NavyBlue80 = Color(0xFFA9C7FF)
 val NavyBlue90 = Color(0xFFD6E3FF)
+
+/** For the dot on a tab, in both themes. Material's error colour is a pale pink in the dark one. */
+val Red = Color(0xFFE5322D)

@@ -93,7 +93,7 @@
     <string name="session_turning_on_failed">Hotspot konnte nicht eingeschaltet werden</string>
     <string name="session_turning_off_failed">Hotspot konnte nicht ausgeschaltet werden</string>
     <string name="back">Zurück</string>
-    <string name="reminders_empty" formatted="false">Noch keine Erinnerungen. Schreibe auf, was einmal pro Woche, Monat oder Jahr zu erledigen ist, zum Beispiel das Auto auf 100 % zu laden, und markiere es hier als erledigt. Mit der nächsten Woche, dem nächsten Monat oder Jahr ist es wieder offen.</string>
+    <string name="reminders_empty" formatted="false">Noch keine Erinnerungen. Schreibe auf, was einmal pro Woche, Monat oder Jahr zu erledigen ist, zum Beispiel das Auto auf 100 % zu laden, und markiere es hier als erledigt. Gegen Ende erinnert dich die App daran. Mit der nächsten Woche, dem nächsten Monat oder Jahr ist es wieder offen.</string>
     <string name="reminder_add">Erinnerung hinzufügen</string>
     <string name="reminder_edit">Erinnerung bearbeiten</string>
     <string name="reminder_delete">Erinnerung löschen</string>
@@ -109,4 +109,30 @@
     <string name="reminder_never_done">Noch nie erledigt</string>
     <string name="reminder_mark_as_done">„%1$s“ als erledigt markieren</string>
     <string name="save">Speichern</string>
+    <string name="tab_due">%1$s, jetzt fällig</string>
+    <!-- Followed by the number and one of the units below -->
+    <string name="reminder_window">Erinnern in den letzten</string>
+    <string name="reminder_window_range">Bis zu %1$d, für den ganzen Zeitraum</string>
+    <plurals name="reminder_window_week">
+        <item quantity="one">Tag der Woche</item>
+        <item quantity="other">Tagen der Woche</item>
+    </plurals>
+    <plurals name="reminder_window_month">
+        <item quantity="one">Tag des Monats</item>
+        <item quantity="other">Tagen des Monats</item>
+    </plurals>
+    <plurals name="reminder_window_year">
+        <item quantity="one">Tag des Jahres</item>
+        <item quantity="other">Tagen des Jahres</item>
+    </plurals>
+    <string name="reminder_time">Uhrzeit</string>
+    <string name="reminder_time_about">Gegen %1$s</string>
+    <string name="ok">OK</string>
+    <string name="reminder_enabled">An „%1$s“ erinnern</string>
+    <string name="reminders_blocked">Android blockiert die Benachrichtigungen der App, sie kann dich also nicht erinnern.</string>
+    <string name="notification_channel_reminders">Erinnerungen</string>
+    <string name="notification_reminder_week">Diese Woche noch zu erledigen</string>
+    <string name="notification_reminder_month">Diesen Monat noch zu erledigen</string>
+    <string name="notification_reminder_year">Dieses Jahr noch zu erledigen</string>
+    <string name="notification_reminder_done">Erledigt</string>
 </resources>

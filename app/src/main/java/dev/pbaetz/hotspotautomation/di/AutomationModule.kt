@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.pbaetz.hotspotautomation.AndroidPhoneCalendar
 import dev.pbaetz.hotspotautomation.AndroidPhoneClock
+import dev.pbaetz.hotspotautomation.alarm.AndroidReminderAlarm
 import dev.pbaetz.hotspotautomation.bluetooth.BluetoothDeviceConnections
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
 import dev.pbaetz.hotspotautomation.data.ReminderRepository
@@ -15,6 +16,7 @@ import dev.pbaetz.hotspotautomation.domain.Reminders
 import dev.pbaetz.hotspotautomation.hotspot.AccessibilityHotspotController
 import dev.pbaetz.hotspotautomation.hotspot.AndroidPrerequisites
 import dev.pbaetz.hotspotautomation.notification.AndroidNotifier
+import dev.pbaetz.hotspotautomation.notification.AndroidReminderNotifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +49,9 @@ object AutomationModule {
     @Singleton
     fun provideReminders(
         repository: ReminderRepository,
+        notifier: AndroidReminderNotifier,
+        alarm: AndroidReminderAlarm,
         clock: AndroidPhoneClock,
         calendar: AndroidPhoneCalendar
-    ): Reminders = Reminders(repository, clock, calendar)
+    ): Reminders = Reminders(repository, notifier, alarm, clock, calendar)
 }

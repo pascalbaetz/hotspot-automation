@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -26,7 +28,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.ui.theme.HotspotAutomationTheme
+import dev.pbaetz.hotspotautomation.ui.theme.Red
 
 private val BarHeight = 52.dp
 private val BarPadding = 4.dp
@@ -43,10 +47,18 @@ val FloatingNavigationBarSpace = BarHeight + FloatingNavigationBarOffset
  * Material's floating toolbar is made for actions, so the tabs bring their own semantics and the
  * pill behind the selected one. The toolbar is also higher than the bar this one is modelled on,
  * Instagram's, so the height is set here.
+ *
+ * @param dueTabs the tabs with a red dot
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun FloatingNavigationBar(tabs: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
+fun FloatingNavigationBar(
+    tabs: List<Tab>,
+    selected: Tab,
+    dueTabs: Set<Tab>,
+    onSelect: (Tab) -> Unit,
+    modifier: Modifier = Modifier
+) {
     HorizontalFloatingToolbar(
         // The bar has nothing to collapse, so it looks the same either way.
         expanded = true,
@@ -57,14 +69,21 @@ fun FloatingNavigationBar(tabs: List<Tab>, selected: Tab, onSelect: (Tab) -> Uni
     ) {
         Row(modifier = Modifier.selectableGroup()) {
             tabs.forEach { tab ->
-                TabItem(tab = tab, selected = tab == selected, onClick = { onSelect(tab) })
+                TabItem(tab = tab, selected = tab == selected, due = tab in dueTabs, onClick = { onSelect(tab) })
             }
         }
     }
 }
 
 @Composable
-private fun RowScope.TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun RowScope.TabItem(
+    tab: Tab,
+    selected: Boolean,
+    due: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val title = stringResource(tab.title)
     val color = MaterialTheme.colorScheme.onSurface
     val pill by animateColorAsState(color.copy(alpha = if (selected) PILL_ALPHA else 0f))
     Box(
@@ -76,11 +95,13 @@ private fun RowScope.TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit, m
             .selectable(selected = selected, role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painterResource(if (selected) tab.selectedIcon else tab.icon),
-            contentDescription = stringResource(tab.title),
-            tint = color
-        )
+        BadgedBox(badge = { if (due) Badge(containerColor = Red) }) {
+            Icon(
+                painterResource(if (selected) tab.selectedIcon else tab.icon),
+                contentDescription = if (due) stringResource(R.string.tab_due, title) else title,
+                tint = color
+            )
+        }
     }
 }
 
@@ -91,6 +112,6 @@ private const val PILL_ALPHA = 0.12f
 @Composable
 private fun FloatingNavigationBarPreview() {
     HotspotAutomationTheme {
-        FloatingNavigationBar(tabs = Tab.entries, selected = Tab.Start, onSelect = {})
+        FloatingNavigationBar(tabs = Tab.entries, selected = Tab.Start, dueTabs = setOf(Tab.Reminders), onSelect = {})
     }
 }
