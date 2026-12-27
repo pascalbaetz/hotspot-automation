@@ -1,0 +1,99 @@
+package dev.pbaetz.hotspotautomation.domain
+
+import dev.pbaetz.hotspotautomation.data.Moment
+import dev.pbaetz.hotspotautomation.data.Period
+import dev.pbaetz.hotspotautomation.data.Reminder
+import dev.pbaetz.hotspotautomation.data.timeOfDay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
+import kotlin.time.toJavaInstant
+
+/** Holds the rules about dates: when Periods and Reminder Windows begin and end, and when a Reminder notifies. */
+internal class ReminderCalendar(private val phoneCalendar: PhoneCalendar) {
+    /** What the phone's clock shows at [instant]. */
+    fun at(instant: kotlin.time.Instant) = LocalNow(instant.toJavaInstant(), phoneCalendar.timeZone())
+
+    /** Whether the Reminder is done for the Period that contains [today]. */
+    fun isDone(reminder: Reminder, today: LocalDate): Boolean = isInPeriodOf(reminder, today, reminder.lastDoneOn)
+
+    /**
+     * Whether [date] counts for the Period that contains [today]. The day after [today] always does,
+     * because travelling west can take the phone back to the day before. Any other date in a later
+     * Period is from a clock that was wrong, and does not count.
+     */
+    fun isInPeriodOf(reminder: Reminder, today: LocalDate, date: LocalDate?): Boolean {
+        val period = reminder.details.period
+        return date != null && (date in period.startOn(today)..period.endOn(today) || date == today.plusDays(1))
+    }
+
+    fun isInWindow(reminder: Reminder, date: LocalDate): Boolean =
+        date > reminder.details.period.endOn(date).minusDays(reminder.details.windowDays.toLong())
+
+    /** Whether the time of today's notification has come. */
+    fun isTimeToNotify(reminder: Reminder, now: LocalNow): Boolean =
+        notifiesAtSetTime(reminder, now.date) && timeOn(reminder, now.date, now.zone) <= now.instant
+
+    /** Whether the Reminder may notify on [date], be it at a set time or when the user gets in or out. */
+    fun mayNotify(reminder: Reminder, date: LocalDate): Boolean = reminder.enabled && !isDone(reminder, date) &&
+        isInWindow(reminder, date) && !reminder.lastNotifiedOn.stillCountsOn(date)
+
+    /** Whether a notification of this Reminder, should there be one, still applies on [date]. */
+    fun canHaveNotification(reminder: Reminder, date: LocalDate): Boolean =
+        reminder.enabled && !isDone(reminder, date) && isInPeriodOf(reminder, date, reminder.lastNotifiedOn)
+
+    /**
+     * When the Reminder notifies next, or earlier than that, when its notification goes away with its
+     * Period. Null if it is turned off.
+     */
+    fun nextUpdate(reminder: Reminder, now: LocalNow): Instant? {
+        if (!reminder.enabled) return null
+        val nextNotification = generateSequence(now.date) { it.plusDays(1) }
+            .filter { notifiesAtSetTime(reminder, it) }
+            .map { timeOn(reminder, it, now.zone) }
+            .first { it > now.instant }
+        val endOfPeriod = reminder.details.period.endOn(now.date).plusDays(1).atStartOfDay(now.zone).toInstant()
+        return if (canHaveNotification(reminder, now.date)) minOf(nextNotification, endOfPeriod) else nextNotification
+    }
+
+    /** Whether the Reminder notifies at a set time on [date], unless it does so earlier. */
+    private fun notifiesAtSetTime(reminder: Reminder, date: LocalDate): Boolean =
+        mayNotify(reminder, date) && !reminder.timePassedOn.stillCountsOn(date) &&
+            (reminder.details.moment is Moment.TimeOfDay || date == reminder.details.period.endOn(date))
+
+    /** A time that daylight saving time skips is moved by an hour, and the first one counts if there are two. */
+    private fun timeOn(reminder: Reminder, date: LocalDate, zone: ZoneId): Instant =
+        date.atTime(reminder.details.moment.timeOfDay ?: LAST_DAY_TIME).atZone(zone).toInstant()
+
+    /**
+     * Whether what happened on this day still rules out a notification on [date]. That is also so if this
+     * is the day after, because travelling west can take the phone back to the day before.
+     */
+    private fun LocalDate?.stillCountsOn(date: LocalDate): Boolean = this == date || this == date.plusDays(1)
+
+    /** The first day of the Period that contains [date]. */
+    private fun Period.startOn(date: LocalDate): LocalDate = when (this) {
+        Period.Week -> date.with(TemporalAdjusters.previousOrSame(phoneCalendar.firstDayOfWeek()))
+        Period.Month -> date.withDayOfMonth(1)
+        Period.Year -> date.withDayOfYear(1)
+    }
+
+    /** The last day of the Period that contains [date]. */
+    private fun Period.endOn(date: LocalDate): LocalDate = when (this) {
+        Period.Week -> startOn(date).plusWeeks(1).minusDays(1)
+        Period.Month -> date.with(TemporalAdjusters.lastDayOfMonth())
+        Period.Year -> date.with(TemporalAdjusters.lastDayOfYear())
+    }
+
+    companion object {
+        /** When a Reminder for getting in or out notifies on the last day of its Period, if it has not by then. */
+        val LAST_DAY_TIME: LocalTime = LocalTime.of(18, 0)
+    }
+}
+
+/** One point in time for a whole change, so that midnight cannot fall in the middle of it. */
+internal class LocalNow(val instant: Instant, val zone: ZoneId) {
+    val date: LocalDate = instant.atZone(zone).toLocalDate()
+}

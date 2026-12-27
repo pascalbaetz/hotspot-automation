@@ -3,6 +3,7 @@ package dev.pbaetz.hotspotautomation.ui.reminders
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
 import dev.pbaetz.hotspotautomation.data.FakeReminderRepository
+import dev.pbaetz.hotspotautomation.data.ReminderDetails
 import dev.pbaetz.hotspotautomation.domain.FakePhoneCalendar
 import dev.pbaetz.hotspotautomation.domain.FakePhoneClock
 import dev.pbaetz.hotspotautomation.domain.FakePrerequisites
@@ -77,7 +78,7 @@ class RemindersViewModelTest {
     fun `a Reminder done in the last Period is open once the user returns to the page`() = runTest {
         val clock = FakePhoneClock(testScheduler)
         val viewModel = viewModel(clock)
-        viewModel.add(Reminders.NEW.copy(name = "Charge"))
+        viewModel.add(ReminderDetails.NEW.copy(name = "Charge"))
         val firstVisit = visit(viewModel)
         viewModel.setDone(checkNotNull(viewModel.uiState.value).reminders.single().reminder.id, done = true)
         assertFalse(checkNotNull(viewModel.uiState.value).reminders.single().open)

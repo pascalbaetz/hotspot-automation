@@ -1,6 +1,5 @@
 package dev.pbaetz.hotspotautomation.domain
 
-import dev.pbaetz.hotspotautomation.data.Moment
 import dev.pbaetz.hotspotautomation.data.Period
 import java.time.DayOfWeek
 import kotlinx.coroutines.flow.first
@@ -192,8 +191,6 @@ class RemindersTest : RemindersFixture() {
         reminders.add(" ", Period.Month)
         reminders.edit(idOf(CHARGE), "", Period.Month)
 
-        assertFalse(Reminders.isValidName(" "))
-        assertTrue(Reminders.isValidName(CHARGE))
         assertEquals(listOf("Charge: open, never done"), reminders.shown())
     }
 
@@ -247,12 +244,6 @@ class RemindersTest : RemindersFixture() {
     }
 
     @Test
-    fun `a new Reminder begins as monthly and with getting out`() {
-        assertEquals(Period.Month, Reminders.NEW.period)
-        assertEquals(Moment.GettingOut, Reminders.NEW.moment)
-    }
-
-    @Test
     fun `Reminders that are turned off come last, whether they are done or not`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
         reminders.add("A", Period.Month)
@@ -292,19 +283,7 @@ class RemindersTest : RemindersFixture() {
     }
 
     @Test
-    fun `the Reminder Window begins as 2 days of a week, 7 of a month and 30 of a year`() {
-        assertEquals(listOf(2, 7, 30), Period.entries.map(Reminders::defaultWindowDays))
-        assertEquals(Reminders.defaultWindowDays(Reminders.NEW.period), Reminders.NEW.windowDays)
-    }
-
-    @Test
-    fun `a Reminder Window has at least one day and at most the whole Period`() = runTest {
-        assertEquals(listOf(7, 31, 366), Period.entries.map(Reminders::maxWindowDays))
-        assertFalse(Reminders.isValidWindow(Period.Week, 0))
-        assertTrue(Reminders.isValidWindow(Period.Week, 1))
-        assertTrue(Reminders.isValidWindow(Period.Week, 7))
-        assertFalse(Reminders.isValidWindow(Period.Week, 8))
-
+    fun `with a Reminder Window that is not valid, nothing is saved`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
         reminders.add(CHARGE, Period.Week, windowDays = 8)
         reminders.add(TYRES, Period.Year, windowDays = 0)

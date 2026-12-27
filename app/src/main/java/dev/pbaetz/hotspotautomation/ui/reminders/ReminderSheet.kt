@@ -63,9 +63,11 @@ import dev.pbaetz.hotspotautomation.data.MomentKind
 import dev.pbaetz.hotspotautomation.data.Period
 import dev.pbaetz.hotspotautomation.data.Reminder
 import dev.pbaetz.hotspotautomation.data.ReminderDetails
+import dev.pbaetz.hotspotautomation.data.defaultWindowDays
 import dev.pbaetz.hotspotautomation.data.kind
+import dev.pbaetz.hotspotautomation.data.maxWindowDays
 import dev.pbaetz.hotspotautomation.data.timeOfDay
-import dev.pbaetz.hotspotautomation.domain.Reminders
+import dev.pbaetz.hotspotautomation.domain.ReminderCalendar
 import dev.pbaetz.hotspotautomation.ui.rememberPhoneFormat
 import dev.pbaetz.hotspotautomation.ui.timeFormatter
 import dev.pbaetz.hotspotautomation.ui.uses24Hours
@@ -87,13 +89,13 @@ internal fun ReminderSheet(
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
         )
     val scope = rememberCoroutineScope()
-    val initial = reminder?.details ?: Reminders.NEW
+    val initial = reminder?.details ?: ReminderDetails.NEW
     val name = rememberTextFieldState(initial.name)
     var period by rememberSaveable { mutableStateOf(initial.period) }
     val windowDays = rememberTextFieldState(initial.windowDays.toString())
     var momentKind by rememberSaveable { mutableStateOf(initial.moment.kind) }
     // Kept while another Moment is chosen, in case the user returns to it.
-    var time by rememberSaveable { mutableStateOf(initial.moment.timeOfDay ?: Reminders.DEFAULT_TIME) }
+    var time by rememberSaveable { mutableStateOf(initial.moment.timeOfDay ?: ReminderDetails.DEFAULT_TIME) }
     // Without a number, no number of days is valid.
     val details = ReminderDetails(
         name = name.text.toString(),
@@ -132,7 +134,7 @@ internal fun ReminderSheet(
                 optionTitle = { stringResource(it.title) },
                 chosen = period,
                 onChoose = {
-                    if (it != period) windowDays.setTextAndPlaceCursorAtEnd("${Reminders.defaultWindowDays(it)}")
+                    if (it != period) windowDays.setTextAndPlaceCursorAtEnd("${it.defaultWindowDays}")
                     period = it
                 }
             )
@@ -141,7 +143,7 @@ internal fun ReminderSheet(
             Button(
                 onClick = { closeAndThen { onSave(details) } },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !closing && Reminders.isValid(details)
+                enabled = !closing && details.isValid
             ) { Text(stringResource(R.string.save)) }
         }
     }
@@ -241,7 +243,7 @@ private fun MomentChoice(
 private fun ConnectionExplanation(@StringRes text: Int, modifier: Modifier = Modifier) {
     val timeFormat = rememberPhoneFormat(::timeFormatter)
     Text(
-        text = stringResource(text, timeFormat.format(Reminders.LAST_DAY_TIME)),
+        text = stringResource(text, timeFormat.format(ReminderCalendar.LAST_DAY_TIME)),
         modifier = modifier,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodySmall
@@ -257,9 +259,9 @@ private fun WindowDaysField(state: TextFieldState, details: ReminderDetails, mod
         label = { Text(stringResource(R.string.reminder_window)) },
         suffix = { Text(pluralStringResource(details.period.windowUnit, details.windowDays)) },
         supportingText = {
-            Text(stringResource(R.string.reminder_window_range, Reminders.maxWindowDays(details.period)))
+            Text(stringResource(R.string.reminder_window_range, details.period.maxWindowDays))
         },
-        isError = !Reminders.isValidWindow(details.period, details.windowDays),
+        isError = !details.hasValidWindow,
         inputTransformation = DigitsOnly,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         lineLimits = TextFieldLineLimits.SingleLine

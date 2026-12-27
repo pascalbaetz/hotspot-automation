@@ -38,7 +38,6 @@ import dev.pbaetz.hotspotautomation.data.Reminder
 import dev.pbaetz.hotspotautomation.data.ReminderDetails
 import dev.pbaetz.hotspotautomation.domain.ListedReminder
 import dev.pbaetz.hotspotautomation.domain.Prerequisite
-import dev.pbaetz.hotspotautomation.domain.Reminders
 import dev.pbaetz.hotspotautomation.notification.AndroidReminderNotifier
 import dev.pbaetz.hotspotautomation.ui.NotificationAccess
 import dev.pbaetz.hotspotautomation.ui.NotificationsBlocked
@@ -279,7 +278,7 @@ private val Period.oncePerPeriod: Int
 
 private fun previewReminder(id: Long, name: String, period: Period, lastDoneOn: LocalDate? = null) = Reminder(
     id = id,
-    details = Reminders.NEW.copy(name = name, period = period),
+    details = ReminderDetails.NEW.copy(name = name, period = period),
     lastDoneOn = lastDoneOn
 )
 

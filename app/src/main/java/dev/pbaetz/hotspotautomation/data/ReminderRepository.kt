@@ -2,7 +2,7 @@ package dev.pbaetz.hotspotautomation.data
 
 import kotlinx.coroutines.flow.Flow
 
-/** Stores the Reminders. The rules about them are in [dev.pbaetz.hotspotautomation.domain.Reminders]. */
+/** Stores the Reminders. [Reminders][dev.pbaetz.hotspotautomation.domain.Reminders] decides what happens with them. */
 interface ReminderRepository {
     /** All Reminders, in the order in which they were added. */
     val reminders: Flow<List<Reminder>>
