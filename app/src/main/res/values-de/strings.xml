@@ -4,7 +4,7 @@
     <string name="tab_settings">Einstellungen</string>
     <string name="trigger_device_title">Auslösegerät</string>
     <string name="trigger_device_none">Keines ausgewählt</string>
-    <string name="trigger_device_explanation">Der Hotspot richtet sich nach der Bluetooth-Verbindung dieses Geräts.</string>
+    <string name="trigger_device_explanation">Der Hotspot und deine Erinnerungen richten sich nach der Bluetooth-Verbindung dieses Geräts.</string>
     <string name="trigger_device_choose">Auslösegerät wählen</string>
     <string name="search">Suchen</string>
     <string name="no_matching_devices">Kein passendes Gerät</string>
@@ -110,6 +110,11 @@
     <string name="reminder_mark_as_done">„%1$s“ als erledigt markieren</string>
     <string name="save">Speichern</string>
     <string name="tab_due">%1$s, jetzt fällig</string>
+    <string name="reminder_moment">Zeitpunkt</string>
+    <string name="moment_getting_in">Einsteigen</string>
+    <string name="moment_getting_out">Aussteigen</string>
+    <string name="reminder_getting_in_explanation">Wenn sich das Auslösegerät verbindet. Am letzten Tag gegen %1$s, falls du an dem Tag noch nicht erinnert wurdest.</string>
+    <string name="reminder_getting_out_explanation">Wenn das Auslösegerät seit 30 Sekunden getrennt ist. Am letzten Tag gegen %1$s, falls du an dem Tag noch nicht erinnert wurdest.</string>
     <!-- Followed by the number and one of the units below -->
     <string name="reminder_window">Erinnern in den letzten</string>
     <string name="reminder_window_range">Bis zu %1$d, für den ganzen Zeitraum</string>
@@ -130,6 +135,8 @@
     <string name="ok">OK</string>
     <string name="reminder_enabled">An „%1$s“ erinnern</string>
     <string name="reminders_blocked">Android blockiert die Benachrichtigungen der App, sie kann dich also nicht erinnern.</string>
+    <string name="reminders_connection_unnoticed">Die App kann nicht bemerken, wenn du ein- oder aussteigst. Erinnerungen dafür melden sich nur am letzten Tag.</string>
+    <string name="reminders_no_trigger_device">Es ist kein Auslösegerät ausgewählt. Als Ein- und Aussteigen zählt, dass es sich verbindet und trennt.</string>
     <string name="notification_channel_reminders">Erinnerungen</string>
     <string name="notification_reminder_week">Diese Woche noch zu erledigen</string>
     <string name="notification_reminder_month">Diesen Monat noch zu erledigen</string>

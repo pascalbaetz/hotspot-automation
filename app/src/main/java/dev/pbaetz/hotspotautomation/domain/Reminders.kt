@@ -1,20 +1,27 @@
 package dev.pbaetz.hotspotautomation.domain
 
+import dev.pbaetz.hotspotautomation.data.DeviceRepository
+import dev.pbaetz.hotspotautomation.data.Moment
 import dev.pbaetz.hotspotautomation.data.Period
 import dev.pbaetz.hotspotautomation.data.Reminder
 import dev.pbaetz.hotspotautomation.data.ReminderDetails
 import dev.pbaetz.hotspotautomation.data.ReminderRepository
+import dev.pbaetz.hotspotautomation.data.timeOfDay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoField
 import java.time.temporal.TemporalAdjusters
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -37,10 +44,21 @@ class Reminders(
     private val notifier: ReminderNotifier,
     private val alarm: ReminderAlarm,
     private val clock: PhoneClock,
-    private val calendar: PhoneCalendar
+    private val calendar: PhoneCalendar,
+    private val deviceRepository: DeviceRepository,
+    scope: CoroutineScope
 ) {
     /** Handles one change at a time, so that none overwrites another. */
     private val mutex = Mutex()
+
+    /** Runs from the Trigger Device disconnecting until that counts as getting out. */
+    private val gettingOut = LockedTimer(scope, mutex)
+
+    /** Whether the phone has to stay awake, so that getting out is noticed on time. */
+    val keepAwake: StateFlow<Boolean> = gettingOut.running
+
+    /** Set while [gettingOut] runs. Not stored, so getting out goes unnoticed if the process dies meanwhile. */
+    private var disconnection: Disconnection? = null
 
     /**
      * All Reminders: the open ones, then those that are done, then those that are turned off, and
@@ -58,7 +76,7 @@ class Reminders(
         if (!isValid(details)) return
         mutex.withLock {
             val id = repository.add(details.trimmed())
-            skipPassedTime(id, before = null)
+            find(id)?.let { repository.update(it.skippingPassedTime(before = null)) }
             update()
         }
     }
@@ -94,6 +112,36 @@ class Reminders(
         if (it.isDoneOn(today())) it.copy(lastDoneOn = it.previouslyDoneOn, previouslyDoneOn = null) else it
     }
 
+    /** Returns once the event has been handled. */
+    suspend fun onDeviceConnected(address: String) {
+        mutex.withLock {
+            if (!isTriggerDevice(address)) return
+            val previous = disconnection?.takeIf { it.address == address }
+            gettingOut.cancel()
+            disconnection = null
+            if (previous != null) {
+                // A short dropout: the user has not got out, and so is not getting in either.
+                if (clock.sinceBoot() - previous.at < GETTING_OUT_DELAY) return
+                // The phone slept through the end of the delay, so the timer has not fired yet.
+                update(Moment.GettingOut)
+            }
+            update(Moment.GettingIn)
+        }
+    }
+
+    /** Returns once the event has been handled. Waiting until this counts as getting out goes on in the background. */
+    suspend fun onDeviceDisconnected(address: String) {
+        mutex.withLock {
+            if (!isTriggerDevice(address) || disconnection?.address == address) return
+            disconnection = Disconnection(address, clock.sinceBoot())
+            gettingOut.start(GETTING_OUT_DELAY) {
+                disconnection = null
+                // The user may have chosen a different one in the meantime.
+                if (isTriggerDevice(address)) update(Moment.GettingOut)
+            }
+        }
+    }
+
     /**
      * Shows the notifications that are due, removes those that no longer apply, and sets the alarm. Has
      * to be called when the alarm goes off, when the phone has dropped it, and when the clock, the time
@@ -101,14 +149,13 @@ class Reminders(
      */
     suspend fun refresh() = mutex.withLock { update() }
 
+    private suspend fun isTriggerDevice(address: String) = deviceRepository.triggerDevice.first()?.address == address
+
     private suspend fun change(id: Long, transform: (Reminder) -> Reminder) = mutex.withLock {
         val current = find(id)
         if (current != null) {
             val changed = transform(current)
-            if (changed != current) {
-                repository.update(changed)
-                skipPassedTime(id, before = current)
-            }
+            if (changed != current) repository.update(changed.skippingPassedTime(before = current))
         }
         update()
     }
@@ -117,20 +164,21 @@ class Reminders(
      * Without this, a Reminder for the morning would notify the moment the user adds it in the evening.
      * If it was due [before] the change as well, the alarm is only late, and it still has to notify.
      */
-    private suspend fun skipPassedTime(id: Long, before: Reminder?) {
+    private fun Reminder.skippingPassedTime(before: Reminder?): Reminder {
         val now = now()
-        val changed = find(id) ?: return
-        if (changed.isToNotifyAt(now) && before?.isToNotifyAt(now) != true) {
-            repository.update(changed.copy(lastNotifiedOn = now.date))
-        }
+        val changed = copy(timePassedOn = null)
+        val passed = changed.isToNotifyAt(now) && before?.isToNotifyAt(now) != true
+        return if (passed) changed.copy(timePassedOn = now.date) else changed
     }
 
     private suspend fun find(id: Long): Reminder? = repository.reminders.first().find { it.id == id }
 
-    private suspend fun update() {
+    /** Notifies about the Reminders for [moment], which is happening now, and about those whose time has come. */
+    private suspend fun update(moment: Moment? = null) {
         val now = now()
         val reminders = repository.reminders.first().map { reminder ->
-            if (reminder.isToNotifyAt(now) && notifier.show(reminder)) {
+            val toNotify = reminder.isToNotifyAt(now) || reminder.isToNotifyAbout(moment, now.date)
+            if (toNotify && notifier.show(reminder)) {
                 reminder.copy(lastNotifiedOn = now.date).also { repository.update(it) }
             } else {
                 reminder
@@ -156,22 +204,29 @@ class Reminders(
     private fun Reminder.isToNotifyAt(now: LocalNow): Boolean =
         enabled && notifiesOn(now.date) && timeOn(now.date, now.zone) <= now.instant
 
+    private fun Reminder.isToNotifyAbout(moment: Moment?, date: LocalDate): Boolean =
+        enabled && details.moment == moment && mayNotifyOn(date)
+
+    /** Whether the Reminder notifies at a set time on [date], unless it does so earlier. */
     private fun Reminder.notifiesOn(date: LocalDate): Boolean =
-        !isDoneOn(date) && isInWindow(date) && !hasNotifiedOn(date)
+        mayNotifyOn(date) && !timePassedOn.stillCountsOn(date) &&
+            (details.moment is Moment.TimeOfDay || date == details.period.endOn(date))
+
+    private fun Reminder.mayNotifyOn(date: LocalDate): Boolean =
+        !isDoneOn(date) && isInWindow(date) && !lastNotifiedOn.stillCountsOn(date)
 
     /**
-     * Whether the Reminder has already notified on [date]. The day after counts as well, because
-     * travelling west can take the phone back to the day before.
+     * Whether what happened on this day still rules out a notification on [date]. That is also so if this
+     * is the day after, because travelling west can take the phone back to the day before.
      */
-    private fun Reminder.hasNotifiedOn(date: LocalDate): Boolean =
-        lastNotifiedOn == date || lastNotifiedOn == date.plusDays(1)
+    private fun LocalDate?.stillCountsOn(date: LocalDate): Boolean = this == date || this == date.plusDays(1)
 
     private fun Reminder.isInWindow(date: LocalDate): Boolean =
         date > details.period.endOn(date).minusDays(details.windowDays.toLong())
 
     /** A time that daylight saving time skips is moved by an hour, and the first one counts if there are two. */
     private fun Reminder.timeOn(date: LocalDate, zone: ZoneId): Instant =
-        date.atTime(details.time).atZone(zone).toInstant()
+        date.atTime(details.moment.timeOfDay ?: LAST_DAY_TIME).atZone(zone).toInstant()
 
     /** Whether a notification of this Reminder, should there be one, still applies on [date]. */
     private fun Reminder.canHaveNotificationOn(date: LocalDate): Boolean =
@@ -228,6 +283,9 @@ class Reminders(
 
     private fun now() = LocalNow(clock.now().toJavaInstant(), calendar.timeZone())
 
+    /** @property at the time since the phone started */
+    private class Disconnection(val address: String, val at: Duration)
+
     /** One point in time for a whole change, so that midnight cannot fall in the middle of it. */
     private class LocalNow(val instant: Instant, val zone: ZoneId) {
         val date: LocalDate = instant.atZone(zone).toLocalDate()
@@ -237,14 +295,22 @@ class Reminders(
         private const val DEFAULT_DAYS_OF_WEEK = 2
         private const val DEFAULT_DAYS_OF_MONTH = 7
         private const val DEFAULT_DAYS_OF_YEAR = 30
-        private const val DEFAULT_HOUR = 18
+
+        /** How long the Trigger Device has to stay disconnected until that counts as getting out. */
+        val GETTING_OUT_DELAY = 30.seconds
+
+        /** When a Reminder for getting in or out notifies on the last day of its Period, if it has not by then. */
+        val LAST_DAY_TIME: LocalTime = LocalTime.of(18, 0)
+
+        /** The time of day that is offered first. */
+        val DEFAULT_TIME: LocalTime = LocalTime.of(18, 0)
 
         /** What a new Reminder begins with. Only the name is missing. */
         val NEW = ReminderDetails(
             name = "",
             period = Period.Month,
             windowDays = defaultWindowDays(Period.Month),
-            time = LocalTime.of(DEFAULT_HOUR, 0)
+            moment = Moment.GettingOut
         )
 
         /** Only valid details can be saved. */

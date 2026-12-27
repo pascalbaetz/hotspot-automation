@@ -1,5 +1,6 @@
 package dev.pbaetz.hotspotautomation.ui.reminders
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FloatingActionButton
@@ -34,6 +36,7 @@ import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Period
 import dev.pbaetz.hotspotautomation.data.Reminder
 import dev.pbaetz.hotspotautomation.domain.ListedReminder
+import dev.pbaetz.hotspotautomation.domain.Prerequisite
 import dev.pbaetz.hotspotautomation.domain.Reminders
 import dev.pbaetz.hotspotautomation.ui.NotificationAccess
 import dev.pbaetz.hotspotautomation.ui.NotificationsBlocked
@@ -44,6 +47,7 @@ import dev.pbaetz.hotspotautomation.ui.dateTimeFormatter
 import dev.pbaetz.hotspotautomation.ui.phoneLocale
 import dev.pbaetz.hotspotautomation.ui.rememberNotificationAccess
 import dev.pbaetz.hotspotautomation.ui.rememberPhoneFormat
+import dev.pbaetz.hotspotautomation.ui.start.BluetoothPermissionRequest
 import dev.pbaetz.hotspotautomation.ui.theme.HotspotAutomationTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -52,8 +56,8 @@ import java.time.format.DateTimeFormatter
 private val AddButtonSpace = 72.dp
 
 @Composable
-fun RemindersScreen(viewModel: RemindersViewModel, modifier: Modifier = Modifier) {
-    val reminders by viewModel.list.collectAsStateWithLifecycle()
+fun RemindersScreen(viewModel: RemindersViewModel, onOpenStart: () -> Unit, modifier: Modifier = Modifier) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     var editedId by rememberSaveable { mutableStateOf<Long?>(null) }
     val access = rememberNotificationAccess()
@@ -63,8 +67,9 @@ fun RemindersScreen(viewModel: RemindersViewModel, modifier: Modifier = Modifier
         onPauseOrDispose {}
     }
     RemindersScreen(
-        reminders = reminders,
+        uiState = uiState,
         access = access,
+        onOpenStart = onOpenStart,
         onAdd = { adding = true },
         onEdit = { editedId = it },
         onDoneChange = viewModel::setDone,
@@ -82,7 +87,7 @@ fun RemindersScreen(viewModel: RemindersViewModel, modifier: Modifier = Modifier
             onDismiss = { adding = false }
         )
     }
-    reminders?.find { it.reminder.id == editedId }?.let { (reminder) ->
+    uiState?.reminders?.find { it.reminder.id == editedId }?.let { (reminder) ->
         ReminderSheet(
             reminder = reminder,
             onSave = {
@@ -97,8 +102,9 @@ fun RemindersScreen(viewModel: RemindersViewModel, modifier: Modifier = Modifier
 
 @Composable
 private fun RemindersScreen(
-    reminders: List<ListedReminder>?,
+    uiState: RemindersUiState?,
     access: NotificationAccess,
+    onOpenStart: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (Long) -> Unit,
     onDoneChange: (Long, Boolean) -> Unit,
@@ -115,14 +121,17 @@ private fun RemindersScreen(
         }
     ) { padding ->
         when {
-            reminders == null -> Unit
+            uiState == null -> Unit
 
-            reminders.isEmpty() -> PageColumn(padding) {
+            uiState.reminders.isEmpty() -> PageColumn(padding) {
                 if (!access.allowed) RemindersBlocked(access)
+                if (uiState.missingPrerequisites.isNotEmpty()) {
+                    GettingInAndOutUnnoticed(uiState.missingPrerequisites, onOpenStart)
+                }
                 Text(stringResource(R.string.reminders_empty))
             }
 
-            else -> ReminderList(reminders, access, onEdit, onDoneChange, onEnabledChange, padding)
+            else -> ReminderList(uiState, access, onOpenStart, onEdit, onDoneChange, onEnabledChange, padding)
         }
     }
 }
@@ -138,10 +147,40 @@ private fun RemindersBlocked(access: NotificationAccess, modifier: Modifier = Mo
     }
 }
 
+/**
+ * Says why the app does not notice that the user gets in or out, and what to do about it. The Trigger
+ * Device is chosen on the Start page.
+ */
+@Composable
+private fun GettingInAndOutUnnoticed(
+    missing: List<Prerequisite>,
+    onOpenStart: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.reminders_connection_unnoticed),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (Prerequisite.BluetoothPermission in missing) BluetoothPermissionRequest()
+            if (Prerequisite.TriggerDeviceChosen in missing) {
+                Text(
+                    text = stringResource(R.string.reminders_no_trigger_device),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Button(onClick = onOpenStart) { Text(stringResource(R.string.trigger_device_choose)) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ReminderList(
-    reminders: List<ListedReminder>,
+    uiState: RemindersUiState,
     access: NotificationAccess,
+    onOpenStart: () -> Unit,
     onEdit: (Long) -> Unit,
     onDoneChange: (Long, Boolean) -> Unit,
     onEnabledChange: (Long, Boolean) -> Unit,
@@ -159,7 +198,12 @@ private fun ReminderList(
     }
     PageList(padding, modifier = modifier, state = state, endSpace = AddButtonSpace) {
         if (!access.allowed) item(key = "blocked") { RemindersBlocked(access, Modifier.animateItem()) }
-        items(reminders, key = { it.reminder.id }) { listed ->
+        if (uiState.missingPrerequisites.isNotEmpty()) {
+            item(key = "unnoticed") {
+                GettingInAndOutUnnoticed(uiState.missingPrerequisites, onOpenStart, Modifier.animateItem())
+            }
+        }
+        items(uiState.reminders, key = { it.reminder.id }) { listed ->
             ReminderCard(
                 listed = listed,
                 dateFormat = dateFormat,
@@ -242,12 +286,16 @@ private fun RemindersPreview() {
     val tyres = previewReminder(3, "Check the tyres", Period.Year).copy(enabled = false)
     HotspotAutomationTheme {
         RemindersScreen(
-            reminders = listOf(
-                ListedReminder(charge, open = true, due = true),
-                ListedReminder(wash, open = false, due = false),
-                ListedReminder(tyres, open = true, due = false)
+            uiState = RemindersUiState(
+                reminders = listOf(
+                    ListedReminder(charge, open = true, due = true),
+                    ListedReminder(wash, open = false, due = false),
+                    ListedReminder(tyres, open = true, due = false)
+                ),
+                missingPrerequisites = listOf(Prerequisite.TriggerDeviceChosen)
             ),
             access = NotificationAccess(allowed = false, requestPermission = {}, openSettings = null),
+            onOpenStart = {},
             onAdd = {},
             onEdit = {},
             onDoneChange = { _, _ -> },
