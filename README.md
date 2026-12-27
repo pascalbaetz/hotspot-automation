@@ -8,6 +8,22 @@ An Android app that turns the phone's Wi-Fi hotspot on while a chosen Bluetooth 
 
 The app leaves a hotspot alone that it did not turn on itself, and once you turn the hotspot off yourself, it leaves it alone until the next Session. The exact rules are in the [glossary](GLOSSARY.md), the full specification is [issue #1](https://github.com/pascalbaetz/hotspot-automation/issues/1).
 
+## Features
+
+- **Automatic hotspot:** turns on when your Trigger Device connects, and off 30 seconds after it disconnects.
+- **Leaves you in control:** the app only turns off a hotspot that it turned on itself, and you can pause the Automation at any time.
+- **Test:** checks whether switching the hotspot still works, for example after an Android update.
+- **Session History:** shows when each Session ran and whether the hotspot could be switched, with filters.
+- **Reminders:** for things to do once a week, month or year, such as charging the car to 100%. They notify you when you get in, when you get out or at a set time, in the last days of the week, month or year.
+- **Notifications:** tell you when the hotspot was switched and when that failed.
+- **English and German**, with a light and a dark theme.
+
+<p>
+  <img src="docs/assets/screenshot-start.png" alt="The Start page during a Session, with the Trigger Device, the last Session and the switch for the Automation" width="260">
+  &nbsp;
+  <img src="docs/assets/screenshot-reminders.png" alt="The Reminders page with two open and two done Reminders" width="260">
+</p>
+
 ## Before you install
 
 - **Android 16 or newer.** The app has only been tested on a Pixel 10 Pro with Android 17. It switches the hotspot by tapping the tile in Quick Settings, so it depends on how the phone's maker built Quick Settings and may not work on other phones.
