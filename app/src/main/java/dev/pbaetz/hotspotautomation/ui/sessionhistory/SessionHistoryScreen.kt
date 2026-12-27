@@ -40,12 +40,26 @@ import kotlin.time.Instant
 
 @Composable
 fun SessionHistoryScreen(viewModel: SessionHistoryViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val sessions by viewModel.sessions.collectAsStateWithLifecycle()
-    SessionHistoryScreen(sessions = sessions, onBack = onBack, modifier = modifier)
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    SessionHistoryScreen(
+        uiState = uiState,
+        onBack = onBack,
+        onShowFailedOnly = viewModel::showFailedOnly,
+        onShowTriggerDevice = viewModel::showTriggerDevice,
+        onClear = viewModel::clear,
+        modifier = modifier
+    )
 }
 
 @Composable
-private fun SessionHistoryScreen(sessions: List<EndedSession>?, onBack: () -> Unit, modifier: Modifier = Modifier) {
+private fun SessionHistoryScreen(
+    uiState: SessionHistoryUiState?,
+    onBack: () -> Unit,
+    onShowFailedOnly: (Boolean) -> Unit,
+    onShowTriggerDevice: (Device?) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Page(
         title = { Text(stringResource(R.string.session_history_title)) },
         modifier = modifier,
@@ -53,22 +67,40 @@ private fun SessionHistoryScreen(sessions: List<EndedSession>?, onBack: () -> Un
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
             }
-        }
+        },
+        actions = { if (uiState != null && !uiState.historyEmpty) ClearHistoryButton(onClear) }
     ) { padding ->
         when {
-            sessions == null -> Unit
-            sessions.isEmpty() -> PageColumn(padding) { Text(stringResource(R.string.session_history_empty)) }
-            else -> SessionList(sessions, padding)
+            uiState == null -> Unit
+
+            uiState.historyEmpty -> PageColumn(padding) { Text(stringResource(R.string.session_history_empty)) }
+
+            else -> SessionList(uiState.sessions, padding) {
+                SessionFilters(
+                    failedOnly = uiState.failedOnly,
+                    triggerDevices = uiState.triggerDevices,
+                    triggerDevice = uiState.triggerDevice,
+                    onShowFailedOnly = onShowFailedOnly,
+                    onShowTriggerDevice = onShowTriggerDevice
+                )
+            }
         }
     }
 }
 
-/** The [sessions] under the day on which they started, in the order in which they come. */
+/**
+ * The [filters], and below them the [sessions] under the day on which they started, in the order in
+ * which they come.
+ */
 @Composable
-private fun SessionList(sessions: List<EndedSession>, padding: PaddingValues) {
+private fun SessionList(sessions: List<EndedSession>, padding: PaddingValues, filters: @Composable () -> Unit) {
     val format = rememberSessionFormat()
     val days = remember(sessions, format) { sessions.groupBy(format::dayOf) }
     PageList(padding) {
+        item(key = "filters", contentType = "filters") { filters() }
+        if (sessions.isEmpty()) {
+            item(key = "no match", contentType = "no match") { Text(stringResource(R.string.session_history_no_match)) }
+        }
         days.forEach { (day, sessionsOfDay) ->
             item(key = day.toString(), contentType = "day") {
                 Text(
@@ -121,17 +153,26 @@ private fun SessionHistoryPreview() {
     val start = Instant.parse("2026-12-27T08:00:00Z")
     HotspotAutomationTheme {
         SessionHistoryScreen(
-            sessions = listOf(
-                EndedSession(start, start + 25.minutes, car, SessionOutcome.TurnedOn),
-                EndedSession(start - 3.hours, start - 2.hours, car, SessionOutcome.AlreadyOn),
-                EndedSession(
-                    start - 24.hours,
-                    start - 23.hours,
-                    car,
-                    SessionOutcome.TurningOnFailed(SwitchFailure.TileNotFound)
-                )
+            uiState = SessionHistoryUiState(
+                sessions = listOf(
+                    EndedSession(start, start + 25.minutes, car, SessionOutcome.TurnedOn),
+                    EndedSession(start - 3.hours, start - 2.hours, car, SessionOutcome.AlreadyOn),
+                    EndedSession(
+                        start - 24.hours,
+                        start - 23.hours,
+                        car,
+                        SessionOutcome.TurningOnFailed(SwitchFailure.TileNotFound)
+                    )
+                ),
+                historyEmpty = false,
+                failedOnly = false,
+                triggerDevices = listOf(car, Device("00:00:00:00:00:02", "Headphones")),
+                triggerDevice = null
             ),
-            onBack = {}
+            onBack = {},
+            onShowFailedOnly = {},
+            onShowTriggerDevice = {},
+            onClear = {}
         )
     }
 }

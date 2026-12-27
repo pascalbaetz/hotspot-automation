@@ -86,6 +86,14 @@
     <string name="session_history_open">Open Session History</string>
     <string name="session_history_empty">No Sessions yet. Each one appears here once it has ended.</string>
     <string name="session_times" translatable="false">%1$s – %2$s</string>
+    <string name="session_history_no_match">No Session matches the filter.</string>
+    <string name="session_filter_all">All</string>
+    <string name="session_filter_failed">Failed</string>
+    <string name="session_filter_all_devices">All devices</string>
+    <string name="session_history_clear">Clear history</string>
+    <string name="session_history_clear_title">Clear Session History?</string>
+    <string name="session_history_clear_text">This removes all Sessions, including those the filter hides. It cannot be undone. Your Trigger Devices are kept.</string>
+    <string name="cancel">Cancel</string>
     <string name="session_turned_on">Hotspot turned on</string>
     <string name="session_already_on">Hotspot was already on</string>
     <string name="session_turning_on_failed">Hotspot could not be turned on</string>

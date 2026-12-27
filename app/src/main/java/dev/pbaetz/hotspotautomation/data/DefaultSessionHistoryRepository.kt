@@ -33,6 +33,8 @@ class DefaultSessionHistoryRepository @Inject constructor(database: AppDatabase)
     override suspend fun changeOutcome(startedAt: Instant, outcome: SessionOutcome) =
         dao.updateOutcome(startedAt.toEpochMilliseconds(), outcome.stored, outcome.failureReason)
 
+    override suspend fun clear() = dao.deleteAll()
+
     /** Room also reports changes to other rows of the tables, so equal results are left out. */
     private fun newest(limit: Int) = dao.newest(limit)
         .map { rows -> rows.map(SessionWithDeviceName::toEndedSession) }
