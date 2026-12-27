@@ -14,6 +14,10 @@ data object StartNavKey : NavKey
 @Serializable
 data object SessionHistoryNavKey : NavKey
 
+/** The first page of the Reminders tab. */
+@Serializable
+data object RemindersNavKey : NavKey
+
 /** The first page of the Settings tab. */
 @Serializable
 data object SettingsNavKey : NavKey
@@ -26,5 +30,11 @@ enum class Tab(
     @param:StringRes val title: Int
 ) {
     Start(StartNavKey, R.drawable.ic_home, R.drawable.ic_home_filled, R.string.tab_start),
+    Reminders(
+        RemindersNavKey,
+        R.drawable.ic_notifications,
+        R.drawable.ic_notifications_filled,
+        R.string.tab_reminders
+    ),
     Settings(SettingsNavKey, R.drawable.ic_settings, R.drawable.ic_settings_filled, R.string.tab_settings)
 }

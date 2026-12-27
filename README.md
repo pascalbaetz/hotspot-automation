@@ -34,7 +34,7 @@ The app is not on Google Play, which restricts accessibility services to approve
 
 ## Privacy
 
-The app has no internet permission. Nothing leaves the phone, except in Android's own backup. The app stores your Sessions with their start and end times, and they can end up in that backup.
+The app has no internet permission. Nothing leaves the phone, except in Android's own backup. The app stores your Sessions with their start and end times, and your Reminders with the dates you last did them. Both can end up in that backup.
 
 ## Development
 
@@ -44,4 +44,4 @@ To publish a GitHub-Release, push a tag `vX.Y.Z` on `main`. The [workflow](.gith
 
 ## License
 
-[MIT](LICENSE). The search, dropdown, arrow and navigation bar icons are [Material Symbols](https://github.com/google/material-design-icons) (Apache License 2.0). The files in [docs/agents](docs/agents) are based on [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).
+[MIT](LICENSE). The search, dropdown, arrow, plus, delete and navigation bar icons are [Material Symbols](https://github.com/google/material-design-icons) (Apache License 2.0). The files in [docs/agents](docs/agents) are based on [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).

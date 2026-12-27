@@ -15,12 +15,14 @@ import androidx.navigation3.ui.NavDisplay
 import dev.pbaetz.hotspotautomation.ui.navigation.FloatingNavigationBar
 import dev.pbaetz.hotspotautomation.ui.navigation.FloatingNavigationBarOffset
 import dev.pbaetz.hotspotautomation.ui.navigation.Navigator
+import dev.pbaetz.hotspotautomation.ui.navigation.RemindersNavKey
 import dev.pbaetz.hotspotautomation.ui.navigation.SessionHistoryNavKey
 import dev.pbaetz.hotspotautomation.ui.navigation.SettingsNavKey
 import dev.pbaetz.hotspotautomation.ui.navigation.StartNavKey
 import dev.pbaetz.hotspotautomation.ui.navigation.Tab
 import dev.pbaetz.hotspotautomation.ui.navigation.rememberNavigationState
 import dev.pbaetz.hotspotautomation.ui.navigation.toEntries
+import dev.pbaetz.hotspotautomation.ui.reminders.RemindersScreen
 import dev.pbaetz.hotspotautomation.ui.sessionhistory.SessionHistoryScreen
 import dev.pbaetz.hotspotautomation.ui.settings.SettingsScreen
 import dev.pbaetz.hotspotautomation.ui.start.StartScreen
@@ -55,5 +57,6 @@ private fun pageProvider(navigator: Navigator) = entryProvider<NavKey> {
         StartScreen(hiltViewModel(), onOpenSessionHistory = { navigator.navigate(SessionHistoryNavKey) })
     }
     entry<SessionHistoryNavKey> { SessionHistoryScreen(hiltViewModel(), onBack = navigator::goBack) }
+    entry<RemindersNavKey> { RemindersScreen(hiltViewModel()) }
     entry<SettingsNavKey> { SettingsScreen(hiltViewModel()) }
 }
