@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.room3.withWriteTransaction
 import dev.pbaetz.hotspotautomation.bluetooth.PairedDevicesSource
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.milliseconds
@@ -57,19 +58,26 @@ class DefaultDeviceRepository @Inject constructor(
 
     override val session: Flow<SessionRecord?> = dataStore.data
         .map { preferences ->
+            // Version 0.1.0 kept no id, start and outcome. A Session that it started ends with the update,
+            // because no Trigger Device is chosen after that, so it counts as none right away.
+            val id = preferences[SESSION_ID]?.let(UUID::fromString)
+            val startedAt = preferences[SESSION_STARTED_AT_MILLIS]?.let(Instant::fromEpochMilliseconds)
+            val outcome = StoredOutcome.entries.find { it.name == preferences[SESSION_OUTCOME] }?.withReason(
+                SwitchFailure.entries.find { it.name == preferences[SESSION_OUTCOME_REASON] }
+            )
+            if (id == null || startedAt == null || outcome == null) return@map null
             val bootCount = preferences[SESSION_BOOT_COUNT]
             val address = preferences[SESSION_TRIGGER_DEVICE_ADDRESS]
             val ownership = HotspotOwnership.entries.find { it.name == preferences[SESSION_OWNERSHIP] }
             if (bootCount == null || address == null || ownership == null) return@map null
             SessionRecord(
+                id = id,
                 bootCount = bootCount,
                 triggerDeviceAddress = address,
                 ownership = ownership,
                 disconnectedAt = preferences[SESSION_DISCONNECTED_AT_MILLIS]?.milliseconds,
-                startedAt = preferences[SESSION_STARTED_AT_MILLIS]?.let(Instant::fromEpochMilliseconds),
-                outcome = StoredOutcome.entries.find { it.name == preferences[SESSION_OUTCOME] }?.withReason(
-                    SwitchFailure.entries.find { it.name == preferences[SESSION_OUTCOME_REASON] }
-                )
+                startedAt = startedAt,
+                outcome = outcome
             )
         }
         .distinctUntilChanged()
@@ -78,21 +86,23 @@ class DefaultDeviceRepository @Inject constructor(
         dataStore.edit { preferences ->
             // Not every Session has these.
             preferences.remove(SESSION_DISCONNECTED_AT_MILLIS)
-            preferences.remove(SESSION_STARTED_AT_MILLIS)
-            preferences.remove(SESSION_OUTCOME)
             preferences.remove(SESSION_OUTCOME_REASON)
             if (session == null) {
+                preferences.remove(SESSION_ID)
+                preferences.remove(SESSION_STARTED_AT_MILLIS)
+                preferences.remove(SESSION_OUTCOME)
                 preferences.remove(SESSION_BOOT_COUNT)
                 preferences.remove(SESSION_TRIGGER_DEVICE_ADDRESS)
                 preferences.remove(SESSION_OWNERSHIP)
             } else {
+                preferences[SESSION_ID] = session.id.toString()
                 preferences[SESSION_BOOT_COUNT] = session.bootCount
                 preferences[SESSION_TRIGGER_DEVICE_ADDRESS] = session.triggerDeviceAddress
                 preferences[SESSION_OWNERSHIP] = session.ownership.name
                 session.disconnectedAt?.let { preferences[SESSION_DISCONNECTED_AT_MILLIS] = it.inWholeMilliseconds }
-                session.startedAt?.let { preferences[SESSION_STARTED_AT_MILLIS] = it.toEpochMilliseconds() }
-                session.outcome?.let { preferences[SESSION_OUTCOME] = it.stored.name }
-                session.outcome?.failureReason?.let { preferences[SESSION_OUTCOME_REASON] = it.name }
+                preferences[SESSION_STARTED_AT_MILLIS] = session.startedAt.toEpochMilliseconds()
+                preferences[SESSION_OUTCOME] = session.outcome.stored.name
+                session.outcome.failureReason?.let { preferences[SESSION_OUTCOME_REASON] = it.name }
             }
         }
     }
@@ -122,6 +132,7 @@ class DefaultDeviceRepository @Inject constructor(
     private companion object {
         val AUTOMATION_ENABLED = booleanPreferencesKey("automation_enabled")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val SESSION_ID = stringPreferencesKey("session_id")
         val SESSION_BOOT_COUNT = intPreferencesKey("session_boot_count")
         val SESSION_TRIGGER_DEVICE_ADDRESS = stringPreferencesKey("session_trigger_device_address")
         val SESSION_OWNERSHIP = stringPreferencesKey("session_ownership")

@@ -1,5 +1,6 @@
 package dev.pbaetz.hotspotautomation.data
 
+import java.util.UUID
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -12,13 +13,13 @@ interface SessionHistoryRepository {
     val lastSession: Flow<EndedSession?>
 
     /**
-     * Adds an ended Session. The device must have been chosen as the Trigger Device before. If the
-     * Session with this start is there already, it stays as it is.
+     * Adds [session], which has ended at [endedAt]. Its device must have been chosen as the Trigger
+     * Device before. If the Session is there already, its entry stays as it is.
      */
-    suspend fun record(startedAt: Instant, endedAt: Instant, triggerDeviceAddress: String, outcome: SessionOutcome)
+    suspend fun record(session: SessionRecord, endedAt: Instant)
 
-    /** Changes the outcome of the Session that started at [startedAt], if it has been recorded. */
-    suspend fun changeOutcome(startedAt: Instant, outcome: SessionOutcome)
+    /** Changes the outcome of the Session with this [id], if it has been recorded. */
+    suspend fun changeOutcome(id: UUID, outcome: SessionOutcome)
 
     /** Removes all entries. The devices stay remembered as Trigger Devices. */
     suspend fun clear()

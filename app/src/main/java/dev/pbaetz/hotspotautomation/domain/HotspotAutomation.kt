@@ -8,9 +8,9 @@ import dev.pbaetz.hotspotautomation.data.SessionOutcome
 import dev.pbaetz.hotspotautomation.data.SessionRecord
 import dev.pbaetz.hotspotautomation.data.SwitchFailure
 import dev.pbaetz.hotspotautomation.data.Toggle
+import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -183,7 +183,7 @@ class HotspotAutomation(
             !enabled ||
             stored.triggerDeviceAddress != triggerDeviceAddress
         if (ended) {
-            record(stored, endedAt = clock.now())
+            history.record(stored, endedAt = clock.now())
             deviceRepository.saveSession(null)
             return
         }
@@ -234,6 +234,7 @@ class HotspotAutomation(
         val alreadyOn = hotspot.isOn.first()
         save(
             SessionRecord(
+                id = UUID.randomUUID(),
                 bootCount = clock.bootCount(),
                 triggerDeviceAddress = address,
                 ownership = HotspotOwnership.NotOwned,
@@ -291,15 +292,15 @@ class HotspotAutomation(
     /**
      * Turns an Owned Hotspot off. Tries once more after [RETRY_DELAY] if the first attempt fails, unless
      * someone else has switched the hotspot in the meantime. After the second failure, it reports an error
-     * and changes the Session that started at [sessionStart], which has ended and been recorded by then.
+     * and changes the Session with this [sessionId], which has ended and been recorded by then.
      */
-    private suspend fun turnOff(sessionStart: Instant?, secondAttempt: Boolean = false) {
+    private suspend fun turnOff(sessionId: UUID, secondAttempt: Boolean = false) {
         val result = hotspot.turnOff()
         when {
             // Like turnOn, it may notify about a turn-off by someone else in the same moment.
             result == SwitchResult.Switched || secondAttempt -> {
-                if (result is SwitchResult.Failed && sessionStart != null) {
-                    history.changeOutcome(sessionStart, SessionOutcome.TurningOffFailed(result.reason))
+                if (result is SwitchResult.Failed) {
+                    history.changeOutcome(sessionId, SessionOutcome.TurningOffFailed(result.reason))
                 }
                 report(Toggle.TurnOff, result)
             }
@@ -308,7 +309,7 @@ class HotspotAutomation(
                 // A turn-off by someone else, even if followed by a turn-on, means the hotspot is
                 // no longer the one the Automation turned on.
                 val untouched = scope.launch(start = CoroutineStart.UNDISPATCHED) { hotspot.isOn.first { on -> !on } }
-                retry.start(RETRY_DELAY) { if (untouched.isActive) turnOff(sessionStart, secondAttempt = true) }
+                retry.start(RETRY_DELAY) { if (untouched.isActive) turnOff(sessionId, secondAttempt = true) }
                     .invokeOnCompletion { untouched.cancel() }
             }
         }
@@ -348,26 +349,20 @@ class HotspotAutomation(
 
     /** Turns an Owned Hotspot off, and adds the Session to the Session History. */
     private suspend fun endSession() {
+        val ended = session ?: return
         val endedAt = clock.now()
         retry.cancel()
         ownership?.let { watch ->
             if (watch.isActive) {
                 watch.cancel()
-                turnOff(session?.startedAt)
+                turnOff(ended.id)
             }
         }
         ownership = null
         gracePeriod.cancel()
-        session?.let { record(it, endedAt) }
+        history.record(ended, endedAt)
         save(null)
         mutableStatus.value = idleStatus()
-    }
-
-    /** Leaves out a Session from before the app kept the start time. */
-    private suspend fun record(session: SessionRecord, endedAt: Instant) {
-        val startedAt = session.startedAt ?: return
-        val outcome = session.outcome ?: return
-        history.record(startedAt, endedAt, session.triggerDeviceAddress, outcome)
     }
 
     /**

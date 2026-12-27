@@ -1,5 +1,6 @@
 package dev.pbaetz.hotspotautomation.data
 
+import java.util.UUID
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -10,23 +11,19 @@ class FakeSessionHistoryRepository(private vararg val knownDevices: Device) : Se
     override val sessions = MutableStateFlow<List<EndedSession>>(emptyList())
     override val lastSession = sessions.map { it.firstOrNull() }
 
-    override suspend fun record(
-        startedAt: Instant,
-        endedAt: Instant,
-        triggerDeviceAddress: String,
-        outcome: SessionOutcome
-    ) {
+    override suspend fun record(session: SessionRecord, endedAt: Instant) {
         // Like Room, it suspends, which fails in a cancelled coroutine.
         yield()
-        if (sessions.value.any { it.startedAt == startedAt }) return
-        val device = knownDevices.first { it.address == triggerDeviceAddress }
-        sessions.value = (sessions.value + EndedSession(startedAt, endedAt, device, outcome))
-            .sortedByDescending(EndedSession::startedAt)
+        if (sessions.value.any { it.id == session.id }) return
+        val device = knownDevices.first { it.address == session.triggerDeviceAddress }
+        sessions.value =
+            (sessions.value + EndedSession(session.id, session.startedAt, endedAt, device, session.outcome))
+                .sortedByDescending(EndedSession::startedAt)
     }
 
-    override suspend fun changeOutcome(startedAt: Instant, outcome: SessionOutcome) {
+    override suspend fun changeOutcome(id: UUID, outcome: SessionOutcome) {
         yield()
-        sessions.value = sessions.value.map { if (it.startedAt == startedAt) it.copy(outcome = outcome) else it }
+        sessions.value = sessions.value.map { if (it.id == id) it.copy(outcome = outcome) else it }
     }
 
     override suspend fun clear() {

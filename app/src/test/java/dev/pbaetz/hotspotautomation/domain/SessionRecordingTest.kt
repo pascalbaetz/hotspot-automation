@@ -5,6 +5,7 @@ import dev.pbaetz.hotspotautomation.data.SessionOutcome
 import dev.pbaetz.hotspotautomation.data.SwitchFailure
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,10 +25,7 @@ class SessionRecordingTest : HotspotAutomationFixture() {
         elapse(GRACE_PERIOD)
 
         val end = FakePhoneClock.START + 25.minutes + GRACE_PERIOD
-        assertEquals(
-            listOf(EndedSession(FakePhoneClock.START, end, CAR, SessionOutcome.TurnedOn)),
-            history.sessions.value
-        )
+        assertRecorded(FakePhoneClock.START, end)
     }
 
     @Test
@@ -137,12 +135,7 @@ class SessionRecordingTest : HotspotAutomationFixture() {
         automation()
         runCurrent()
 
-        assertEquals(
-            listOf(
-                EndedSession(FakePhoneClock.START, FakePhoneClock.START + 10.minutes, CAR, SessionOutcome.TurnedOn)
-            ),
-            history.sessions.value
-        )
+        assertRecorded(FakePhoneClock.START, FakePhoneClock.START + 10.minutes)
     }
 
     @Test
@@ -152,12 +145,7 @@ class SessionRecordingTest : HotspotAutomationFixture() {
 
         changeSetting { automationEnabled.value = false }
 
-        assertEquals(
-            listOf(
-                EndedSession(FakePhoneClock.START, FakePhoneClock.START + 10.minutes, CAR, SessionOutcome.TurnedOn)
-            ),
-            history.sessions.value
-        )
+        assertRecorded(FakePhoneClock.START, FakePhoneClock.START + 10.minutes)
     }
 
     @Test
@@ -167,12 +155,7 @@ class SessionRecordingTest : HotspotAutomationFixture() {
 
         changeSetting { triggerDevice.value = HEADPHONES }
 
-        assertEquals(
-            listOf(
-                EndedSession(FakePhoneClock.START, FakePhoneClock.START + 10.minutes, CAR, SessionOutcome.TurnedOn)
-            ),
-            history.sessions.value
-        )
+        assertRecorded(FakePhoneClock.START, FakePhoneClock.START + 10.minutes)
     }
 
     @Test
@@ -184,10 +167,7 @@ class SessionRecordingTest : HotspotAutomationFixture() {
         elapse(GRACE_PERIOD)
 
         val end = FakePhoneClock.START + 10.minutes + GRACE_PERIOD
-        assertEquals(
-            listOf(EndedSession(FakePhoneClock.START, end, CAR, SessionOutcome.TurnedOn)),
-            history.sessions.value
-        )
+        assertRecorded(FakePhoneClock.START, end)
     }
 
     @Test
@@ -245,10 +225,7 @@ class SessionRecordingTest : HotspotAutomationFixture() {
         automation.onDeviceDisconnected(CAR.address)
         elapse(GRACE_PERIOD)
 
-        assertEquals(
-            listOf(EndedSession(start, start + GRACE_PERIOD, CAR, SessionOutcome.TurnedOn)),
-            history.sessions.value
-        )
+        assertRecorded(start, start + GRACE_PERIOD)
     }
 
     @Test
@@ -291,18 +268,9 @@ class SessionRecordingTest : HotspotAutomationFixture() {
         assertEquals(emptyList<EndedSession>(), history.sessions.value)
     }
 
-    @Test
-    fun `a Session without a start time ends without being recorded, even if turning the hotspot off fails`() =
-        runTest {
-            automation().onDeviceConnected(CAR.address)
-            stopProcess()
-            repository.session.value = repository.session.value?.copy(startedAt = null, outcome = null)
-            hotspot.failures = 2
-
-            automation().onDeviceDisconnected(CAR.address)
-            elapse(GRACE_PERIOD + RETRY_DELAY)
-
-            assertNull(repository.session.value)
-            assertEquals(emptyList<EndedSession>(), history.sessions.value)
-        }
+    /** Expects a single entry in the history, of a Session with [CAR] that turned the hotspot on. */
+    private fun assertRecorded(startedAt: Instant, endedAt: Instant) {
+        val recorded = history.sessions.value.single()
+        assertEquals(EndedSession(recorded.id, startedAt, endedAt, CAR, SessionOutcome.TurnedOn), recorded)
+    }
 }

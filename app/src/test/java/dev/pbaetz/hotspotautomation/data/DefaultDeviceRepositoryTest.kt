@@ -15,6 +15,7 @@ import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
 import dev.pbaetz.hotspotautomation.bluetooth.PairedDevicesSource
 import java.io.File
+import java.util.UUID
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -114,27 +115,18 @@ class DefaultDeviceRepositoryTest {
     }
 
     @Test
-    fun `after the update from 0_1_0, no Trigger Device is chosen and everything else is kept`() = runTest {
-        saveSettingsOfVersion010()
+    fun `after the update from 0_1_0, no Trigger Device is chosen, no Session runs and the settings are kept`() =
+        runTest {
+            saveSettingsOfVersion010()
 
-        val repository = startProcess()
+            val repository = startProcess()
 
-        assertNull(repository.triggerDevice.first())
-        assertFalse(repository.notificationsEnabled.first())
-        assertEquals(FailedToggle(Toggle.TurnOff, SwitchFailure.TileNotFound), repository.lastFailedToggle.first())
-        // The Automation ends this Session, because its Trigger Device is no longer the chosen one.
-        assertEquals(
-            SessionRecord(
-                bootCount = 7,
-                CAR.address,
-                HotspotOwnership.Owned,
-                disconnectedAt = 90.seconds,
-                startedAt = null,
-                outcome = null
-            ),
-            repository.session.first()
-        )
-    }
+            assertNull(repository.triggerDevice.first())
+            assertFalse(repository.notificationsEnabled.first())
+            assertEquals(FailedToggle(Toggle.TurnOff, SwitchFailure.TileNotFound), repository.lastFailedToggle.first())
+            // The update ends a running Session, because its Trigger Device is no longer the chosen one.
+            assertNull(repository.session.first())
+        }
 
     @Test
     fun `after the update from 0_1_0, the device can be chosen once more`() = runTest {
@@ -153,16 +145,7 @@ class DefaultDeviceRepositoryTest {
             SessionOutcome.AlreadyOn,
             SessionOutcome.TurningOnFailed(SwitchFailure.TileNotFound)
         )
-        val sessions = outcomes.map {
-            SessionRecord(
-                bootCount = 7,
-                CAR.address,
-                HotspotOwnership.NotOwned,
-                disconnectedAt = null,
-                startedAt = MORNING,
-                outcome = it
-            )
-        }
+        val sessions = outcomes.map { session(MORNING, outcome = it) }
 
         val restored = sessions.map {
             startProcess().saveSession(it)
@@ -173,14 +156,29 @@ class DefaultDeviceRepositoryTest {
     }
 
     @Test
-    fun `a removed Session leaves nothing behind for one without a start time`() = runTest {
+    fun `a Session leaves nothing behind for the next one`() = runTest {
         val repository = startProcess()
-        val old = SessionRecord(7, CAR.address, HotspotOwnership.Owned, null, startedAt = null, outcome = null)
-        repository.saveSession(old.copy(startedAt = MORNING, outcome = SessionOutcome.AlreadyOn))
+        val next = session(MORNING, outcome = SessionOutcome.TurningOffFailed(SwitchFailure.NoResponse))
+        repository.saveSession(
+            next.copy(
+                disconnectedAt = 90.seconds,
+                outcome = SessionOutcome.TurningOffFailed(SwitchFailure.TileNotFound)
+            )
+        )
 
-        repository.saveSession(old)
+        repository.saveSession(next)
 
-        assertEquals(old, repository.session.first())
+        assertEquals(next, repository.session.first())
+    }
+
+    @Test
+    fun `after a Session is removed, none runs`() = runTest {
+        val repository = startProcess()
+        repository.saveSession(session(MORNING))
+
+        repository.saveSession(null)
+
+        assertNull(repository.session.first())
     }
 
     @Test
@@ -201,9 +199,11 @@ class DefaultDeviceRepositoryTest {
             SessionOutcome.TurningOffFailed(SwitchFailure.NoResponse)
         )
         val sessions = outcomes.mapIndexed { hour, outcome ->
-            EndedSession(MORNING + hour.hours, MORNING + hour.hours + 20.minutes, CAR, outcome)
+            val session = session(MORNING + hour.hours, outcome = outcome)
+            val endedAt = session.startedAt + 20.minutes
+            history.record(session, endedAt)
+            EndedSession(session.id, session.startedAt, endedAt, CAR, outcome)
         }
-        sessions.forEach { history.record(it.startedAt, it.endedAt, CAR.address, it.outcome) }
 
         startProcess()
 
@@ -214,24 +214,36 @@ class DefaultDeviceRepositoryTest {
     @Test
     fun `recording the same Session twice keeps the first entry`() = runTest {
         startProcess().setTriggerDevice(CAR)
-        history.record(MORNING, MORNING + 20.minutes, CAR.address, SessionOutcome.TurnedOn)
+        val session = session(MORNING)
+        history.record(session, MORNING + 20.minutes)
 
-        history.record(MORNING, MORNING + 3.hours, CAR.address, SessionOutcome.TurnedOn)
+        history.record(session, MORNING + 3.hours)
 
         assertEquals(
-            listOf(EndedSession(MORNING, MORNING + 20.minutes, CAR, SessionOutcome.TurnedOn)),
+            listOf(EndedSession(session.id, MORNING, MORNING + 20.minutes, CAR, SessionOutcome.TurnedOn)),
             history.sessions.first()
         )
     }
 
     @Test
+    fun `two Sessions with the same start time both stay in the history`() = runTest {
+        startProcess().setTriggerDevice(CAR)
+        val sessions = listOf(session(MORNING), session(MORNING))
+
+        sessions.forEach { history.record(it, MORNING + 20.minutes) }
+
+        assertEquals(sessions.map { it.id }.toSet(), history.sessions.first().map(EndedSession::id).toSet())
+    }
+
+    @Test
     fun `changing the outcome of a Session leaves the others as they are`() = runTest {
         startProcess().setTriggerDevice(CAR)
-        history.record(MORNING, MORNING + 20.minutes, CAR.address, SessionOutcome.TurnedOn)
-        history.record(MORNING + 1.hours, MORNING + 2.hours, CAR.address, SessionOutcome.TurnedOn)
+        val session = session(MORNING)
+        history.record(session, MORNING + 20.minutes)
+        history.record(session(MORNING + 1.hours), MORNING + 2.hours)
         val failed = SessionOutcome.TurningOffFailed(SwitchFailure.AccessibilityServiceNotRunning)
 
-        history.changeOutcome(MORNING, failed)
+        history.changeOutcome(session.id, failed)
 
         assertEquals(listOf(SessionOutcome.TurnedOn, failed), history.sessions.first().map(EndedSession::outcome))
     }
@@ -240,10 +252,10 @@ class DefaultDeviceRepositoryTest {
     fun `past Sessions keep their Trigger Device after a different one is chosen`() = runTest {
         val repository = startProcess()
         repository.setTriggerDevice(CAR)
-        history.record(MORNING, MORNING + 20.minutes, CAR.address, SessionOutcome.TurnedOn)
+        history.record(session(MORNING), MORNING + 20.minutes)
 
         repository.setTriggerDevice(HEADPHONES)
-        history.record(MORNING + 1.hours, MORNING + 2.hours, HEADPHONES.address, SessionOutcome.TurnedOn)
+        history.record(session(MORNING + 1.hours, HEADPHONES), MORNING + 2.hours)
 
         assertEquals(listOf(HEADPHONES, CAR), history.sessions.first().map(EndedSession::triggerDevice))
     }
@@ -252,7 +264,7 @@ class DefaultDeviceRepositoryTest {
     fun `choosing an earlier device again keeps its past Sessions`() = runTest {
         val repository = startProcess()
         repository.setTriggerDevice(CAR)
-        history.record(MORNING, MORNING + 20.minutes, CAR.address, SessionOutcome.TurnedOn)
+        history.record(session(MORNING), MORNING + 20.minutes)
         repository.setTriggerDevice(HEADPHONES)
 
         repository.setTriggerDevice(CAR)
@@ -264,9 +276,9 @@ class DefaultDeviceRepositoryTest {
     fun `clearing the history removes all Sessions and keeps the Trigger Devices`() = runTest {
         val repository = startProcess()
         repository.setTriggerDevice(CAR)
-        history.record(MORNING, MORNING + 20.minutes, CAR.address, SessionOutcome.TurnedOn)
+        history.record(session(MORNING), MORNING + 20.minutes)
         repository.setTriggerDevice(HEADPHONES)
-        history.record(MORNING + 1.hours, MORNING + 2.hours, HEADPHONES.address, SessionOutcome.TurnedOn)
+        history.record(session(MORNING + 1.hours, HEADPHONES), MORNING + 2.hours)
 
         history.clear()
 
@@ -275,6 +287,17 @@ class DefaultDeviceRepositoryTest {
         assertEquals(HEADPHONES, repository.triggerDevice.first())
         assertEquals(listOf("Car", "Headphones (active)"), rememberedDevices())
     }
+
+    private fun session(startedAt: Instant, device: Device = CAR, outcome: SessionOutcome = SessionOutcome.TurnedOn) =
+        SessionRecord(
+            UUID.randomUUID(),
+            bootCount = 7,
+            device.address,
+            HotspotOwnership.NotOwned,
+            disconnectedAt = null,
+            startedAt,
+            outcome
+        )
 
     /**
      * Leaves the DataStore file as version 0.1.0 does, which kept the Trigger Device in it as well. The

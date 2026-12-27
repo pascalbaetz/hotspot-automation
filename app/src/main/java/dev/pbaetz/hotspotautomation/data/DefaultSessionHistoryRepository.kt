@@ -1,5 +1,6 @@
 package dev.pbaetz.hotspotautomation.data
 
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Instant
@@ -15,23 +16,19 @@ class DefaultSessionHistoryRepository @Inject constructor(database: AppDatabase)
 
     override val lastSession: Flow<EndedSession?> = newest(1).map { it.firstOrNull() }
 
-    override suspend fun record(
-        startedAt: Instant,
-        endedAt: Instant,
-        triggerDeviceAddress: String,
-        outcome: SessionOutcome
-    ) = dao.insertUnlessPresent(
+    override suspend fun record(session: SessionRecord, endedAt: Instant) = dao.insertUnlessPresent(
         SessionEntity(
-            startedAtMillis = startedAt.toEpochMilliseconds(),
+            id = session.id,
+            startedAtMillis = session.startedAt.toEpochMilliseconds(),
             endedAtMillis = endedAt.toEpochMilliseconds(),
-            triggerDeviceAddress = triggerDeviceAddress,
-            outcome = outcome.stored,
-            failureReason = outcome.failureReason
+            triggerDeviceAddress = session.triggerDeviceAddress,
+            outcome = session.outcome.stored,
+            failureReason = session.outcome.failureReason
         )
     )
 
-    override suspend fun changeOutcome(startedAt: Instant, outcome: SessionOutcome) =
-        dao.updateOutcome(startedAt.toEpochMilliseconds(), outcome.stored, outcome.failureReason)
+    override suspend fun changeOutcome(id: UUID, outcome: SessionOutcome) =
+        dao.updateOutcome(id, outcome.stored, outcome.failureReason)
 
     override suspend fun clear() = dao.deleteAll()
 
@@ -46,6 +43,7 @@ class DefaultSessionHistoryRepository @Inject constructor(database: AppDatabase)
 }
 
 private fun SessionWithDeviceName.toEndedSession() = EndedSession(
+    id = session.id,
     startedAt = Instant.fromEpochMilliseconds(session.startedAtMillis),
     endedAt = Instant.fromEpochMilliseconds(session.endedAtMillis),
     triggerDevice = Device(session.triggerDeviceAddress, triggerDeviceName),

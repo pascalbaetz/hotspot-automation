@@ -34,6 +34,7 @@ import dev.pbaetz.hotspotautomation.ui.PageColumn
 import dev.pbaetz.hotspotautomation.ui.PageList
 import dev.pbaetz.hotspotautomation.ui.start.explanation
 import dev.pbaetz.hotspotautomation.ui.theme.HotspotAutomationTheme
+import java.util.UUID
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -109,7 +110,7 @@ private fun SessionList(sessions: List<EndedSession>, padding: PaddingValues, fi
                     style = MaterialTheme.typography.titleSmall
                 )
             }
-            items(sessionsOfDay, key = { it.startedAt.toEpochMilliseconds() }, contentType = { "session" }) {
+            items(sessionsOfDay, key = { it.id.toString() }, contentType = { "session" }) {
                 SessionCard(it, format)
             }
         }
@@ -155,9 +156,10 @@ private fun SessionHistoryPreview() {
         SessionHistoryScreen(
             uiState = SessionHistoryUiState(
                 sessions = listOf(
-                    EndedSession(start, start + 25.minutes, car, SessionOutcome.TurnedOn),
-                    EndedSession(start - 3.hours, start - 2.hours, car, SessionOutcome.AlreadyOn),
+                    EndedSession(UUID.randomUUID(), start, start + 25.minutes, car, SessionOutcome.TurnedOn),
+                    EndedSession(UUID.randomUUID(), start - 3.hours, start - 2.hours, car, SessionOutcome.AlreadyOn),
                     EndedSession(
+                        UUID.randomUUID(),
                         start - 24.hours,
                         start - 23.hours,
                         car,

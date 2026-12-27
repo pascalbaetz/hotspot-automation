@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "a5b245e822b9e352da2ca095c2acf65c",
+    "identityHash": "488d732cda8357ae3d16346a693b8b91",
     "entities": [
       {
         "tableName": "trigger_devices",
@@ -36,8 +36,14 @@
       },
       {
         "tableName": "sessions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`startedAtMillis` INTEGER NOT NULL, `endedAtMillis` INTEGER NOT NULL, `triggerDeviceAddress` TEXT NOT NULL, `outcome` TEXT NOT NULL, `failureReason` TEXT, PRIMARY KEY(`startedAtMillis`), FOREIGN KEY(`triggerDeviceAddress`) REFERENCES `trigger_devices`(`address`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` BLOB NOT NULL, `startedAtMillis` INTEGER NOT NULL, `endedAtMillis` INTEGER NOT NULL, `triggerDeviceAddress` TEXT NOT NULL, `outcome` TEXT NOT NULL, `failureReason` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`triggerDeviceAddress`) REFERENCES `trigger_devices`(`address`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
         "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "BLOB",
+            "notNull": true
+          },
           {
             "fieldPath": "startedAtMillis",
             "columnName": "startedAtMillis",
@@ -71,7 +77,7 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "startedAtMillis"
+            "id"
           ]
         },
         "indices": [
@@ -175,7 +181,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a5b245e822b9e352da2ca095c2acf65c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '488d732cda8357ae3d16346a693b8b91')"
     ]
   }
 }

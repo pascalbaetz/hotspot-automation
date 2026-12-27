@@ -4,6 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -21,8 +22,8 @@ interface SessionDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertUnlessPresent(session: SessionEntity)
 
-    @Query("UPDATE sessions SET outcome = :outcome, failureReason = :failureReason WHERE startedAtMillis = :startedAt")
-    suspend fun updateOutcome(startedAt: Long, outcome: StoredOutcome, failureReason: SwitchFailure?)
+    @Query("UPDATE sessions SET outcome = :outcome, failureReason = :failureReason WHERE id = :id")
+    suspend fun updateOutcome(id: UUID, outcome: StoredOutcome, failureReason: SwitchFailure?)
 
     @Query("DELETE FROM sessions")
     suspend fun deleteAll()

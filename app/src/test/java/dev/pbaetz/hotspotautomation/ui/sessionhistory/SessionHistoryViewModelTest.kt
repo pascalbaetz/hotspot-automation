@@ -4,8 +4,11 @@ import androidx.lifecycle.SavedStateHandle
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.EndedSession
 import dev.pbaetz.hotspotautomation.data.FakeSessionHistoryRepository
+import dev.pbaetz.hotspotautomation.data.HotspotOwnership
 import dev.pbaetz.hotspotautomation.data.SessionOutcome
+import dev.pbaetz.hotspotautomation.data.SessionRecord
 import dev.pbaetz.hotspotautomation.data.SwitchFailure
+import java.util.UUID
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -162,8 +165,19 @@ class SessionHistoryViewModelTest {
     /** Records one Session per hour, in the given order, and returns them. */
     private suspend fun record(vararg sessions: Pair<Device, SessionOutcome>): List<EndedSession> =
         sessions.mapIndexed { hour, (device, outcome) ->
-            EndedSession(MORNING + hour.hours, MORNING + hour.hours + 20.minutes, device, outcome)
-        }.onEach { history.record(it.startedAt, it.endedAt, it.triggerDevice.address, it.outcome) }
+            EndedSession(UUID.randomUUID(), MORNING + hour.hours, MORNING + hour.hours + 20.minutes, device, outcome)
+        }.onEach {
+            val session = SessionRecord(
+                it.id,
+                bootCount = 1,
+                it.triggerDevice.address,
+                HotspotOwnership.NotOwned,
+                disconnectedAt = null,
+                it.startedAt,
+                it.outcome
+            )
+            history.record(session, it.endedAt)
+        }
 
     private companion object {
         val MORNING = Instant.parse("2026-12-27T08:00:00Z")

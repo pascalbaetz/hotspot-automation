@@ -5,9 +5,10 @@ import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import java.util.UUID
 
 /**
- * An ended Session. Its start identifies it, because only one Session runs at a time.
+ * An ended Session.
  *
  * @property failureReason null unless [outcome] is a failure.
  */
@@ -23,7 +24,8 @@ import androidx.room3.PrimaryKey
     indices = [Index("triggerDeviceAddress")]
 )
 data class SessionEntity(
-    @PrimaryKey val startedAtMillis: Long,
+    @PrimaryKey val id: UUID,
+    val startedAtMillis: Long,
     val endedAtMillis: Long,
     val triggerDeviceAddress: String,
     val outcome: StoredOutcome,
