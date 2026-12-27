@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "08ef8858f0742878c6c00a8cf8c5569a",
+    "identityHash": "fa1b6bdab6ff97a9cd4feb35e66716ff",
     "entities": [
       {
         "tableName": "trigger_devices",
@@ -98,11 +98,51 @@
             ]
           }
         ]
+      },
+      {
+        "tableName": "reminders",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `period` TEXT NOT NULL, `lastDoneOn` TEXT, `previouslyDoneOn` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "period",
+            "columnName": "period",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastDoneOn",
+            "columnName": "lastDoneOn",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "previouslyDoneOn",
+            "columnName": "previouslyDoneOn",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '08ef8858f0742878c6c00a8cf8c5569a')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fa1b6bdab6ff97a9cd4feb35e66716ff')"
     ]
   }
 }

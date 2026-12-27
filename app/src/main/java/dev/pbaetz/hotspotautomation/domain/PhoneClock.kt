@@ -5,7 +5,7 @@ import kotlin.time.Instant
 
 /** The phone's notion of time. */
 interface PhoneClock {
-    /** The time of day and date. Only for showing it, because the user can change it at any time. */
+    /** The time of day and date. Not for measuring durations, because the user can change it at any time. */
     fun now(): Instant
 
     /** Time since the phone started, including the time it was asleep. The user cannot change it. */
