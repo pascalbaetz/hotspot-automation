@@ -1,4 +1,6 @@
 <resources>
+    <string name="tab_start">Start</string>
+    <string name="tab_settings">Einstellungen</string>
     <string name="trigger_device_title">Auslösegerät</string>
     <string name="trigger_device_none">Keines ausgewählt</string>
     <string name="trigger_device_explanation">Der Hotspot richtet sich nach der Bluetooth-Verbindung dieses Geräts.</string>
@@ -31,8 +33,8 @@
     <string name="notification_channel_hotspot">Hotspot ein- oder ausgeschaltet</string>
     <string name="notification_hotspot_on">Hotspot eingeschaltet</string>
     <string name="notification_hotspot_off">Hotspot ausgeschaltet</string>
-    <string name="notifications_title">Benachrichtigungen</string>
-    <string name="notifications_explanation">Eine lautlose Benachrichtigung sagt dir, wenn die App den Hotspot ein- oder ausgeschaltet hat. Klappt das auch beim zweiten Versuch nicht, macht eine deutliche Benachrichtigung darauf aufmerksam.</string>
+    <string name="notifications_title">Hotspot-Benachrichtigungen</string>
+    <string name="notifications_explanation">Dieser Schalter gilt nur für den Hotspot. Eine lautlose Benachrichtigung sagt dir, wenn die App den Hotspot ein- oder ausgeschaltet hat. Klappt das auch beim zweiten Versuch nicht, macht eine deutliche Benachrichtigung darauf aufmerksam.</string>
     <string name="notifications_blocked">Android blockiert die Benachrichtigungen der App. Die Automatik funktioniert trotzdem, kann dir aber nicht sagen, was sie getan hat.</string>
     <string name="notifications_allow">Benachrichtigungen erlauben</string>
     <string name="notifications_open_settings">Benachrichtigungseinstellungen öffnen</string>

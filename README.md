@@ -44,4 +44,4 @@ To publish a GitHub-Release, push a tag `vX.Y.Z` on `main`. The [workflow](.gith
 
 ## License
 
-[MIT](LICENSE). The search and dropdown icons are [Material Symbols](https://github.com/google/material-design-icons) (Apache License 2.0). The files in [docs/agents](docs/agents) are based on [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).
+[MIT](LICENSE). The search, dropdown and navigation bar icons are [Material Symbols](https://github.com/google/material-design-icons) (Apache License 2.0). The files in [docs/agents](docs/agents) are based on [mattpocock/skills](https://github.com/mattpocock/skills) (MIT).

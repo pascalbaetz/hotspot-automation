@@ -1,4 +1,4 @@
-package dev.pbaetz.hotspotautomation.ui.language
+package dev.pbaetz.hotspotautomation.ui.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding

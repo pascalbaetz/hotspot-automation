@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name" translatable="false">Hotspot Automation</string>
+    <string name="tab_start">Start</string>
+    <string name="tab_settings">Settings</string>
     <string name="trigger_device_title">Trigger Device</string>
     <string name="trigger_device_none">None chosen</string>
     <string name="trigger_device_explanation">The hotspot follows this device\'s Bluetooth connection.</string>
@@ -35,8 +37,8 @@
     <string name="notification_channel_hotspot">Hotspot turned on or off</string>
     <string name="notification_hotspot_on">Hotspot turned on</string>
     <string name="notification_hotspot_off">Hotspot turned off</string>
-    <string name="notifications_title">Notifications</string>
-    <string name="notifications_explanation">A silent notification tells you when the app has turned the hotspot on or off. If that fails even at the second attempt, a noticeable notification alerts you.</string>
+    <string name="notifications_title">Hotspot notifications</string>
+    <string name="notifications_explanation">This switch only covers the hotspot. A silent notification tells you when the app has turned the hotspot on or off. If that fails even at the second attempt, a noticeable notification alerts you.</string>
     <string name="notifications_blocked">Android blocks the app\'s notifications. The Automation still works, but it cannot tell you what it has done.</string>
     <string name="notifications_allow">Allow notifications</string>
     <string name="notifications_open_settings">Open notification settings</string>

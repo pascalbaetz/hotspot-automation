@@ -1,4 +1,4 @@
-package dev.pbaetz.hotspotautomation.ui
+package dev.pbaetz.hotspotautomation.ui.start
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement

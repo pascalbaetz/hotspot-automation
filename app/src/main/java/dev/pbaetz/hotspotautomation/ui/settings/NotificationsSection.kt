@@ -1,4 +1,4 @@
-package dev.pbaetz.hotspotautomation.ui
+package dev.pbaetz.hotspotautomation.ui.settings
 
 import android.Manifest
 import android.content.Intent
@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,10 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.pbaetz.hotspotautomation.R
+import dev.pbaetz.hotspotautomation.ui.SwitchRow
 
 /**
- * Turns all of the app's notifications on or off. While they are on, it asks for the notification
- * permission, and shows when Android blocks them. The Automation works either way.
+ * Turns the hotspot notifications on or off. Turning them on asks for the notification permission if
+ * it is missing, and while they are on, it shows when Android blocks them. The Automation works
+ * either way.
  */
 @Composable
 fun NotificationsSection(enabled: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
@@ -51,20 +52,15 @@ fun NotificationsSection(enabled: Boolean, onChange: (Boolean) -> Unit, modifier
         denied = !granted
     }
     val requestPermission = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-    // Asked once when the screen opens, not again on every rotation.
-    var asked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(enabled) {
-        if (enabled && !allowed && !asked) {
-            asked = true
-            requestPermission()
-        }
-    }
     Card(modifier = modifier.fillMaxWidth()) {
         SwitchRow(
             title = stringResource(R.string.notifications_title),
             explanation = stringResource(R.string.notifications_explanation),
             checked = enabled,
-            onChange = onChange
+            onChange = {
+                onChange(it)
+                if (it && !allowed) requestPermission()
+            }
         )
         if (enabled && !allowed) {
             NotificationsBlocked(
