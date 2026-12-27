@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.room3.withWriteTransaction
 import dev.pbaetz.hotspotautomation.bluetooth.PairedDevicesSource
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,23 +19,22 @@ import kotlinx.coroutines.flow.map
 @Singleton
 class DefaultDeviceRepository @Inject constructor(
     pairedDevicesSource: PairedDevicesSource,
-    private val dataStore: DataStore<Preferences>
+    private val dataStore: DataStore<Preferences>,
+    private val database: AppDatabase
 ) : DeviceRepository {
+    private val triggerDevices = database.triggerDeviceDao()
+
     override val pairedDevices: Flow<PairedDevices> = pairedDevicesSource.pairedDevices
 
-    override val triggerDevice: Flow<Device?> = dataStore.data
-        .map { preferences ->
-            preferences[TRIGGER_DEVICE_ADDRESS]?.let { address ->
-                Device(address = address, name = preferences[TRIGGER_DEVICE_NAME] ?: address)
-            }
-        }
+    override val triggerDevice: Flow<Device?> = triggerDevices.active()
+        .map { row -> row?.let { Device(address = it.address, name = it.name) } }
         .distinctUntilChanged()
 
     override suspend fun setTriggerDevice(device: Device) {
-        dataStore.edit { preferences ->
-            preferences[TRIGGER_DEVICE_ADDRESS] = device.address
-            // Android only reveals the name while Bluetooth is on and the permission is granted.
-            preferences[TRIGGER_DEVICE_NAME] = device.name
+        // At most one device is active. Only this function ensures that; the schema allows several.
+        database.withWriteTransaction {
+            triggerDevices.deactivateAll()
+            triggerDevices.upsert(TriggerDeviceEntity(device.address, device.name, active = true))
         }
     }
 
@@ -108,8 +108,6 @@ class DefaultDeviceRepository @Inject constructor(
     }
 
     private companion object {
-        val TRIGGER_DEVICE_ADDRESS = stringPreferencesKey("trigger_device_address")
-        val TRIGGER_DEVICE_NAME = stringPreferencesKey("trigger_device_name")
         val AUTOMATION_ENABLED = booleanPreferencesKey("automation_enabled")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val SESSION_BOOT_COUNT = intPreferencesKey("session_boot_count")

@@ -637,6 +637,30 @@ class HotspotAutomationTest {
     }
 
     @Test
+    fun `without a Trigger Device after an update, the running Session ends and leaves the hotspot on`() = runTest {
+        automation().onDeviceConnected(CAR.address)
+        stopProcess()
+        repository.triggerDevice.value = null
+
+        val updated = automation()
+        elapse(GRACE_PERIOD)
+
+        assertEquals(AutomationStatus.NoSession, updated.status.value)
+        assertNull(repository.session.value)
+        assertTrue(hotspot.on)
+    }
+
+    @Test
+    fun `without a Trigger Device after an update, a device connecting leaves the hotspot off`() = runTest {
+        repository.triggerDevice.value = null
+        val automation = automation()
+
+        automation.onDeviceConnected(CAR.address)
+
+        assertFalse(hotspot.on)
+    }
+
+    @Test
     fun `the Grace Period starts if the Trigger Device is gone when the process comes back`() = runTest {
         automation().onDeviceConnected(CAR.address)
         stopProcess()
