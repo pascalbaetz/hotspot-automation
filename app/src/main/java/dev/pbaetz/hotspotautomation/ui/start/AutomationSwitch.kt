@@ -1,4 +1,4 @@
-package dev.pbaetz.hotspotautomation.ui
+package dev.pbaetz.hotspotautomation.ui.start
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Card
@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.pbaetz.hotspotautomation.R
+import dev.pbaetz.hotspotautomation.ui.SwitchRow
 
 /** Enables or pauses the Automation. */
 @Composable

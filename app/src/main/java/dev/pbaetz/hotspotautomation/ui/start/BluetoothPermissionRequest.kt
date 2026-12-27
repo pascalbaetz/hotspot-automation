@@ -1,4 +1,4 @@
-package dev.pbaetz.hotspotautomation.ui
+package dev.pbaetz.hotspotautomation.ui.start
 
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult

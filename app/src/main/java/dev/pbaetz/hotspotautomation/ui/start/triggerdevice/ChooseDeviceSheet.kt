@@ -1,4 +1,4 @@
-package dev.pbaetz.hotspotautomation.ui.triggerdevice
+package dev.pbaetz.hotspotautomation.ui.start.triggerdevice
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement

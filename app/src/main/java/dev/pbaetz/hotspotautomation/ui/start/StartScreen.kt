@@ -1,21 +1,14 @@
-package dev.pbaetz.hotspotautomation.ui
+package dev.pbaetz.hotspotautomation.ui.start
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -40,26 +33,24 @@ import dev.pbaetz.hotspotautomation.data.Toggle
 import dev.pbaetz.hotspotautomation.domain.HotspotTest
 import dev.pbaetz.hotspotautomation.domain.Prerequisite
 import dev.pbaetz.hotspotautomation.domain.TestResult
-import dev.pbaetz.hotspotautomation.language.AppLanguage
-import dev.pbaetz.hotspotautomation.ui.language.LanguageSection
+import dev.pbaetz.hotspotautomation.ui.Page
+import dev.pbaetz.hotspotautomation.ui.PageColumn
+import dev.pbaetz.hotspotautomation.ui.start.triggerdevice.TriggerDeviceSection
 import dev.pbaetz.hotspotautomation.ui.theme.HotspotAutomationTheme
-import dev.pbaetz.hotspotautomation.ui.triggerdevice.TriggerDeviceSection
 
 @Composable
-fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
+fun StartScreen(viewModel: StartViewModel, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Also runs after the permission dialog closes and when the user returns from the settings.
     LifecycleResumeEffect(viewModel) {
         viewModel.refresh()
         onPauseOrDispose {}
     }
-    MainScreen(
+    StartScreen(
         uiState = uiState,
-        actions = MainScreenActions(
+        actions = StartScreenActions(
             onToggleAutomation = viewModel::setAutomationEnabled,
-            onToggleNotifications = viewModel::setNotificationsEnabled,
             onChooseDevice = viewModel::chooseTriggerDevice,
-            onChooseLanguage = viewModel::chooseLanguage,
             onDismissAutoTurnOffHint = viewModel::dismissAutoTurnOffHint,
             onOpenQuickSettings = viewModel::openQuickSettings,
             onStartTest = viewModel::startTest
@@ -70,52 +61,43 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
 /** Everything the user can do on the screen. */
 @Immutable
-private data class MainScreenActions(
+private data class StartScreenActions(
     val onToggleAutomation: (Boolean) -> Unit = {},
-    val onToggleNotifications: (Boolean) -> Unit = {},
     val onChooseDevice: (Device) -> Unit = {},
-    val onChooseLanguage: (AppLanguage) -> Unit = {},
     val onDismissAutoTurnOffHint: () -> Unit = {},
     val onOpenQuickSettings: () -> Unit = {},
     val onStartTest: () -> Unit = {}
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScreen(uiState: MainUiState?, actions: MainScreenActions, modifier: Modifier = Modifier) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        AppLogo()
-                        Text(stringResource(R.string.app_name))
-                    }
-                }
-            )
+private fun StartScreen(uiState: StartUiState?, actions: StartScreenActions, modifier: Modifier = Modifier) {
+    Page(
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AppLogo()
+                Text(stringResource(R.string.app_name))
+            }
+        },
+        modifier = modifier
+    ) { padding ->
+        if (uiState != null) {
+            NotificationPermissionRequest(notificationsEnabled = uiState.notificationsEnabled)
+            StartContent(uiState, actions, padding)
         }
-    ) { innerPadding ->
-        if (uiState != null) MainContent(uiState, actions, Modifier.padding(innerPadding))
     }
 }
 
 @Composable
-private fun MainContent(uiState: MainUiState, actions: MainScreenActions, modifier: Modifier = Modifier) {
+private fun StartContent(uiState: StartUiState, actions: StartScreenActions, padding: PaddingValues) {
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     val pairedDevices = uiState.pairedDevices
     val devices = (pairedDevices as? PairedDevices.Available)?.devices.orEmpty()
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    PageColumn(padding) {
         // Status and Trigger Device always come first, with only the hint that explains the
-        // status in between. The other settings follow below them.
+        // status in between. The rest follows below them.
         StatusCard(
             status = uiState.status,
             missing = uiState.missingPrerequisites,
@@ -145,27 +127,24 @@ private fun MainContent(uiState: MainUiState, actions: MainScreenActions, modifi
             }
         }
         AutomationSwitch(enabled = uiState.automationEnabled, onChange = actions.onToggleAutomation)
-        NotificationsSection(enabled = uiState.notificationsEnabled, onChange = actions.onToggleNotifications)
         TestSection(
             test = uiState.test,
             availability = uiState.testAvailability,
             onStartTest = actions.onStartTest,
             onOpenQuickSettings = actions.onOpenQuickSettings
         )
-        LanguageSection(language = uiState.language, onChooseLanguage = actions.onChooseLanguage)
     }
 }
 
 private val previewCar = Device("00:00:00:00:00:01", "Car")
 
-private val previewState = MainUiState(
+private val previewState = StartUiState(
     status = ShownStatus.Ready,
     missingPrerequisites = emptyList(),
     automationEnabled = true,
     notificationsEnabled = true,
     triggerDevice = previewCar,
     pairedDevices = PairedDevices.Available(listOf(previewCar, Device("00:00:00:00:00:02", "Headphones"))),
-    language = AppLanguage.System,
     showAutoTurnOffHint = false,
     lastFailedToggle = null,
     test = HotspotTest.Finished(TestResult.Passed),
@@ -176,7 +155,7 @@ private val previewState = MainUiState(
 @Composable
 private fun ReadyPreview() {
     HotspotAutomationTheme {
-        MainScreen(uiState = previewState.copy(showAutoTurnOffHint = true), actions = MainScreenActions())
+        StartScreen(uiState = previewState.copy(showAutoTurnOffHint = true), actions = StartScreenActions())
     }
 }
 
@@ -184,13 +163,13 @@ private fun ReadyPreview() {
 @Composable
 private fun PausedPreview() {
     HotspotAutomationTheme {
-        MainScreen(
+        StartScreen(
             uiState = previewState.copy(
                 status = ShownStatus.Paused,
                 automationEnabled = false,
                 test = HotspotTest.None
             ),
-            actions = MainScreenActions()
+            actions = StartScreenActions()
         )
     }
 }
@@ -199,13 +178,13 @@ private fun PausedPreview() {
 @Composable
 private fun InSessionPreview() {
     HotspotAutomationTheme {
-        MainScreen(
+        StartScreen(
             uiState = previewState.copy(
                 status = ShownStatus.InSession,
                 test = HotspotTest.None,
                 testAvailability = TestAvailability.DuringSession
             ),
-            actions = MainScreenActions()
+            actions = StartScreenActions()
         )
     }
 }
@@ -214,7 +193,7 @@ private fun InSessionPreview() {
 @Composable
 private fun BlockedPreview() {
     HotspotAutomationTheme {
-        MainScreen(
+        StartScreen(
             uiState = previewState.copy(
                 status = ShownStatus.Blocked,
                 missingPrerequisites = listOf(
@@ -225,7 +204,7 @@ private fun BlockedPreview() {
                 test = HotspotTest.Finished(TestResult.SwitchFailed(SwitchFailure.AccessibilityServiceNotRunning)),
                 testAvailability = TestAvailability.PrerequisiteMissing
             ),
-            actions = MainScreenActions()
+            actions = StartScreenActions()
         )
     }
 }
@@ -234,12 +213,12 @@ private fun BlockedPreview() {
 @Composable
 private fun LastErrorPreview() {
     HotspotAutomationTheme {
-        MainScreen(
+        StartScreen(
             uiState = previewState.copy(
                 lastFailedToggle = FailedToggle(Toggle.TurnOn, SwitchFailure.TileNotFound),
                 test = HotspotTest.Waiting
             ),
-            actions = MainScreenActions()
+            actions = StartScreenActions()
         )
     }
 }

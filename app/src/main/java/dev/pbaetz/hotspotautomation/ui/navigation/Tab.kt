@@ -1,0 +1,21 @@
+package dev.pbaetz.hotspotautomation.ui.navigation
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.navigation3.runtime.NavKey
+import dev.pbaetz.hotspotautomation.R
+import kotlinx.serialization.Serializable
+
+/** The first page of the Start tab. */
+@Serializable
+data object StartNavKey : NavKey
+
+/** The first page of the Settings tab. */
+@Serializable
+data object SettingsNavKey : NavKey
+
+/** The tabs in the order of the navigation bar. The app opens on the first one. */
+enum class Tab(val key: NavKey, @param:DrawableRes val icon: Int, @param:StringRes val title: Int) {
+    Start(StartNavKey, R.drawable.ic_home, R.string.tab_start),
+    Settings(SettingsNavKey, R.drawable.ic_settings, R.string.tab_settings)
+}

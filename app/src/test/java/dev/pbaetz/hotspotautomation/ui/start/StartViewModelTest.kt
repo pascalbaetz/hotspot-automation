@@ -1,4 +1,4 @@
-package dev.pbaetz.hotspotautomation.ui
+package dev.pbaetz.hotspotautomation.ui.start
 
 import dev.pbaetz.hotspotautomation.data.Device
 import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
@@ -12,8 +12,6 @@ import dev.pbaetz.hotspotautomation.domain.FakePrerequisites
 import dev.pbaetz.hotspotautomation.domain.HotspotAutomation
 import dev.pbaetz.hotspotautomation.domain.HotspotTest
 import dev.pbaetz.hotspotautomation.domain.Prerequisite
-import dev.pbaetz.hotspotautomation.language.AppLanguage
-import dev.pbaetz.hotspotautomation.language.AppLanguageSetting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filterNotNull
@@ -32,9 +30,8 @@ import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class MainViewModelTest {
+class StartViewModelTest {
     private val repository = FakeDeviceRepository()
-    private val languageSetting = FakeAppLanguageSetting()
     private val hints = FakeHintRepository()
     private val prerequisites = FakePrerequisites()
     private val hotspot = FakeHotspotController()
@@ -72,34 +69,6 @@ class MainViewModelTest {
         repository.pairedDevices.value = PairedDevices.Available(listOf(Device("02", "Headphones")))
 
         assertEquals("Car", shownTriggerDeviceName())
-    }
-
-    @Test
-    fun `the app language is shown`() = runTest {
-        languageSetting.language = AppLanguage.German
-
-        assertEquals(AppLanguage.German, shownLanguage(viewModel()))
-    }
-
-    @Test
-    fun `choosing a language makes it the app language`() = runTest {
-        val viewModel = viewModel()
-
-        viewModel.chooseLanguage(AppLanguage.English)
-
-        assertEquals(AppLanguage.English, languageSetting.language)
-        assertEquals(AppLanguage.English, shownLanguage(viewModel))
-    }
-
-    @Test
-    fun `a language changed in Android's settings is shown after a refresh`() = runTest {
-        val viewModel = viewModel()
-        shownLanguage(viewModel)
-
-        languageSetting.language = AppLanguage.German
-        viewModel.refresh()
-
-        assertEquals(AppLanguage.German, shownLanguage(viewModel))
     }
 
     @Test
@@ -262,9 +231,8 @@ class MainViewModelTest {
         repository.pairedDevices.value = PairedDevices.Available(listOf(CAR))
     }
 
-    private fun TestScope.viewModel() = MainViewModel(
+    private fun TestScope.viewModel() = StartViewModel(
         repository,
-        languageSetting,
         hints,
         prerequisites,
         {},
@@ -286,7 +254,7 @@ class MainViewModelTest {
         ).also { automationInstance = it }
 
     /** Lets the Automation catch up first, like the screen, which shows each change as it comes. */
-    private suspend fun TestScope.state(viewModel: MainViewModel): MainUiState {
+    private suspend fun TestScope.state(viewModel: StartViewModel): StartUiState {
         runCurrent()
         return viewModel.uiState.filterNotNull().first()
     }
@@ -294,15 +262,8 @@ class MainViewModelTest {
     private suspend fun TestScope.shownTriggerDeviceName(): String? =
         viewModel().uiState.filterNotNull().first().triggerDevice?.name
 
-    private suspend fun autoTurnOffHintShown(viewModel: MainViewModel): Boolean =
+    private suspend fun autoTurnOffHintShown(viewModel: StartViewModel): Boolean =
         viewModel.uiState.filterNotNull().first().showAutoTurnOffHint
-
-    private suspend fun shownLanguage(viewModel: MainViewModel): AppLanguage =
-        viewModel.uiState.filterNotNull().first().language
 }
 
 private val CAR = Device("01", "Car")
-
-private class FakeAppLanguageSetting : AppLanguageSetting {
-    override var language = AppLanguage.System
-}

@@ -19,8 +19,8 @@ import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.SwitchFailure
 import dev.pbaetz.hotspotautomation.domain.Notifier
 import dev.pbaetz.hotspotautomation.domain.Prerequisite
-import dev.pbaetz.hotspotautomation.ui.explanation
-import dev.pbaetz.hotspotautomation.ui.shortName
+import dev.pbaetz.hotspotautomation.ui.start.explanation
+import dev.pbaetz.hotspotautomation.ui.start.shortName
 import javax.inject.Inject
 import javax.inject.Singleton
 
