@@ -8,12 +8,16 @@ import dev.pbaetz.hotspotautomation.domain.FakePhoneClock
 import dev.pbaetz.hotspotautomation.domain.FakePrerequisites
 import dev.pbaetz.hotspotautomation.domain.FakeReminderAlarm
 import dev.pbaetz.hotspotautomation.domain.FakeReminderNotifier
+import dev.pbaetz.hotspotautomation.domain.PhoneClock
 import dev.pbaetz.hotspotautomation.domain.Prerequisite
 import dev.pbaetz.hotspotautomation.domain.Reminders
+import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -21,6 +25,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -67,12 +73,28 @@ class RemindersViewModelTest {
         assertEquals(emptyList<Prerequisite>(), viewModel().missing())
     }
 
-    private fun TestScope.viewModel() = RemindersViewModel(
+    @Test
+    fun `a Reminder done in the last Period is open once the user returns to the page`() = runTest {
+        val clock = FakePhoneClock(testScheduler)
+        val viewModel = viewModel(clock)
+        viewModel.add(Reminders.NEW.copy(name = "Charge"))
+        val firstVisit = visit(viewModel)
+        viewModel.setDone(checkNotNull(viewModel.uiState.value).reminders.single().reminder.id, done = true)
+        assertFalse(checkNotNull(viewModel.uiState.value).reminders.single().open)
+        firstVisit.cancel()
+
+        clock.sleep(31.days)
+        visit(viewModel)
+
+        assertTrue(checkNotNull(viewModel.uiState.value).reminders.single().open)
+    }
+
+    private fun TestScope.viewModel(clock: PhoneClock = FakePhoneClock(testScheduler)) = RemindersViewModel(
         Reminders(
             FakeReminderRepository(),
             FakeReminderNotifier { "" },
             FakeReminderAlarm(),
-            FakePhoneClock(testScheduler),
+            clock,
             FakePhoneCalendar(),
             deviceRepository,
             backgroundScope
@@ -80,6 +102,10 @@ class RemindersViewModelTest {
         deviceRepository,
         prerequisites
     )
+
+    /** Shows the page until the returned job is cancelled. */
+    private fun TestScope.visit(viewModel: RemindersViewModel): Job =
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
     private suspend fun RemindersViewModel.missing() = uiState.filterNotNull().first().missingPrerequisites
 

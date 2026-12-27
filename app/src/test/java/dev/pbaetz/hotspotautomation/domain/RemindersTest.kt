@@ -3,13 +3,9 @@ package dev.pbaetz.hotspotautomation.domain
 import dev.pbaetz.hotspotautomation.data.Moment
 import dev.pbaetz.hotspotautomation.data.Period
 import java.time.DayOfWeek
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -248,36 +244,6 @@ class RemindersTest : RemindersFixture() {
         calendar.timeZone = BERLIN
 
         assertEquals(listOf("Charge: open, last done 2027-01-31"), reminders.shown())
-    }
-
-    @Test
-    fun `a Reminder is open again when the next Period begins while the list is shown`() = runTest {
-        val reminders = reminders(at = "2027-01-31T23:00")
-        reminders.addDone(CHARGE, Period.Month)
-        val shown = reminders.keepShowing(backgroundScope)
-
-        advanceTimeBy(59.minutes)
-        assertEquals(listOf("Charge: done, last done 2027-01-31"), shown.last())
-
-        advanceTimeBy(2.minutes)
-        assertEquals(listOf("Charge: open, last done 2027-01-31"), shown.last())
-    }
-
-    @Test
-    fun `the list follows a change of the time zone while it is shown`() = runTest {
-        calendar.timeZone = NEW_YORK
-        val reminders = reminders(at = "2027-01-31T20:00")
-        reminders.addDone(CHARGE, Period.Month)
-        val shown = reminders.keepShowing(backgroundScope)
-        runCurrent()
-
-        calendar.timeZone = BERLIN
-        advanceTimeBy(1.minutes + 1.seconds)
-
-        assertEquals(
-            listOf(listOf("Charge: done, last done 2027-01-31"), listOf("Charge: open, last done 2027-01-31")),
-            shown
-        )
     }
 
     @Test

@@ -17,7 +17,6 @@ import kotlin.time.toKotlinInstant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 
 /**
@@ -115,13 +114,6 @@ open class RemindersFixture {
 
     /** The list as the user sees it now. */
     protected suspend fun Reminders.shown(): List<String> = list.first().map(::describe)
-
-    /** Everything the user sees from now on while the list stays open. */
-    protected fun Reminders.keepShowing(scope: CoroutineScope): List<List<String>> {
-        val shown = mutableListOf<List<String>>()
-        scope.launch { list.collect { shown += it.map(::describe) } }
-        return shown
-    }
 
     private fun describe(listed: ListedReminder): String {
         val lastDoneOn: LocalDate? = listed.reminder.lastDoneOn

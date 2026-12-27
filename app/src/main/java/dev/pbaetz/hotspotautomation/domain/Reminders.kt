@@ -14,18 +14,14 @@ import java.time.ZoneId
 import java.time.temporal.ChronoField
 import java.time.temporal.TemporalAdjusters
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -62,11 +58,10 @@ class Reminders(
 
     /**
      * All Reminders: the open ones, then those that are done, then those that are turned off, and
-     * otherwise in the order in which they were added. While it is collected, it follows the date, the
-     * time zone and the first day of the week.
+     * otherwise in the order in which they were added. It uses the date from when it is collected or a
+     * Reminder changes. So if midnight passes while the app is open, it is out of date until then.
      */
-    val list: Flow<List<ListedReminder>> =
-        combine(repository.reminders, everyMinute()) { reminders, _ -> listed(reminders) }.distinctUntilChanged()
+    val list: Flow<List<ListedReminder>> = repository.reminders.map(::listed)
 
     /** Whether any Reminder is [due][ListedReminder.due]. */
     val anyDue: Flow<Boolean> = list.map { reminders -> reminders.any(ListedReminder::due) }.distinctUntilChanged()
@@ -270,17 +265,6 @@ class Reminders(
         Period.Week -> startOn(date).plusWeeks(1).minusDays(1)
         Period.Month -> date.with(TemporalAdjusters.lastDayOfMonth())
         Period.Year -> date.with(TemporalAdjusters.lastDayOfYear())
-    }
-
-    /**
-     * Checking again is simpler than waiting for midnight, which the user can move by changing the
-     * clock or the time zone, and which a timer misses while the phone sleeps.
-     */
-    private fun everyMinute(): Flow<Unit> = flow {
-        while (true) {
-            emit(Unit)
-            delay(1.minutes)
-        }
     }
 
     private fun today(): LocalDate = now().date
