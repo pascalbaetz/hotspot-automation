@@ -13,14 +13,13 @@ import java.time.LocalTime
  * The default values are for Reminders from version 1 of the database, which repeat every single week,
  * month or year. For those, any date in [firstPeriodOn] gives the same Periods.
  *
- * @property period what the Period is counted in
  * @property time null unless [moment] is a time of day
  */
 @Entity(tableName = "reminders")
 data class ReminderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long,
     val name: String,
-    val period: PeriodUnit,
+    @ColumnInfo(name = "period") val periodUnit: PeriodUnit,
     @ColumnInfo(defaultValue = "1") val periodCount: Int,
     @ColumnInfo(defaultValue = "1970-01-01") val firstPeriodOn: LocalDate,
     val windowDays: Int,

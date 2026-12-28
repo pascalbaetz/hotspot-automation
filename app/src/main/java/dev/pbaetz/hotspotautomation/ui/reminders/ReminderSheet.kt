@@ -361,11 +361,14 @@ private fun TimeDialog(time: LocalTime, onChoose: (LocalTime) -> Unit, onDismiss
 private val ClockFaceMinHeight = 500.dp
 
 private val Period.windowUnit: Int
-    get() = when {
-        count > 1 -> R.plurals.reminder_window_period
-        unit == PeriodUnit.Week -> R.plurals.reminder_window_week
-        unit == PeriodUnit.Month -> R.plurals.reminder_window_month
-        else -> R.plurals.reminder_window_year
+    get() = if (count > 1) {
+        R.plurals.reminder_window_period
+    } else {
+        when (unit) {
+            PeriodUnit.Week -> R.plurals.reminder_window_week
+            PeriodUnit.Month -> R.plurals.reminder_window_month
+            PeriodUnit.Year -> R.plurals.reminder_window_year
+        }
     }
 
 private val PeriodUnit.countUnit: Int

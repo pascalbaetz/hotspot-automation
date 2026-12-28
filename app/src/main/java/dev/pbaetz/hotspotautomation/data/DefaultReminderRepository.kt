@@ -27,7 +27,7 @@ class DefaultReminderRepository @Inject constructor(database: AppDatabase) : Rem
 
 private fun ReminderEntity.toReminder() = Reminder(
     id = id,
-    details = ReminderDetails(name, Period(periodCount, period), windowDays, moment.at(time)),
+    details = ReminderDetails(name, Period(periodCount, periodUnit), windowDays, moment.at(time)),
     firstPeriodOn = firstPeriodOn,
     enabled = enabled,
     lastDoneOn = lastDoneOn,
@@ -39,7 +39,7 @@ private fun ReminderEntity.toReminder() = Reminder(
 private fun Reminder.toEntity() = ReminderEntity(
     id = id,
     name = details.name,
-    period = details.period.unit,
+    periodUnit = details.period.unit,
     periodCount = details.period.count,
     firstPeriodOn = firstPeriodOn,
     windowDays = details.windowDays,
