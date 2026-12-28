@@ -1,9 +1,7 @@
 package dev.pbaetz.hotspotautomation.ui
 
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,8 +19,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigation3.ui.defaultPopTransitionSpec
-import androidx.navigation3.ui.defaultTransitionSpec
 import dev.pbaetz.hotspotautomation.ui.navigation.FloatingNavigationBar
 import dev.pbaetz.hotspotautomation.ui.navigation.FloatingNavigationBarOffset
 import dev.pbaetz.hotspotautomation.ui.navigation.Navigator
@@ -66,12 +62,10 @@ fun HotspotAutomationContent(
         NavDisplay(
             entries = navigationState.toEntries(remember(navigator) { pageProvider(navigator) }),
             onBack = navigator::goBack,
-            // Tabs fade into each other, pages slide. An entry can bring its own animation in its metadata.
-            transitionSpec = { if (navigator.switchedTab) defaultTransitionSpec<NavKey>()() else slideOver() },
-            // Switching to the start tab also ends up here, because that forgets the other tabs.
-            popTransitionSpec = { if (navigator.switchedTab) defaultPopTransitionSpec<NavKey>()() else slideAway() },
-            // By default, the swipe shrinks the page.
-            predictivePopTransitionSpec = { slideAway() }
+            // By default, the swipe shrinks the page. Here it uncovers the previous one, which stays in place.
+            predictivePopTransitionSpec = {
+                EnterTransition.None togetherWith slideOutOfContainer(SlideDirection.End)
+            }
         )
         FloatingNavigationBar(
             tabs = Tab.entries,
@@ -86,22 +80,12 @@ fun HotspotAutomationContent(
     }
 }
 
-/** Slides the new page in over the previous one, which stays in place underneath. */
-private fun AnimatedContentTransitionScope<*>.slideOver() =
-    slideIntoContainer(SlideDirection.Start) togetherWith ExitTransition.KeepUntilTransitionsFinished
-
-/** Uncovers the previous page, which stays in place underneath. */
-private fun AnimatedContentTransitionScope<*>.slideAway() =
-    EnterTransition.None togetherWith slideOutOfContainer(SlideDirection.End)
-
 /** Maps every key to its page. */
 private fun pageProvider(navigator: Navigator) = entryProvider<NavKey> {
     entry<StartNavKey> {
         StartScreen(hiltViewModel(), onOpenSessionHistory = { navigator.navigate(SessionHistoryNavKey) })
     }
-    entry<SessionHistoryNavKey> {
-        SessionHistoryScreen(hiltViewModel(), onBack = navigator::goBack)
-    }
+    entry<SessionHistoryNavKey> { SessionHistoryScreen(hiltViewModel(), onBack = navigator::goBack) }
     entry<RemindersNavKey> { RemindersScreen(hiltViewModel(), onOpenStart = { navigator.navigate(StartNavKey) }) }
     entry<SettingsNavKey> { SettingsScreen(hiltViewModel()) }
 }
