@@ -3,6 +3,8 @@ package dev.pbaetz.hotspotautomation.ui.navigation
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavigatorTest {
@@ -97,6 +99,43 @@ class NavigatorTest {
         navigator.goBack()
 
         assertAt(tab = Start, page = Start)
+    }
+
+    @Test
+    fun `a tab's key switches the tab, also when it is Start's`() {
+        navigator.navigate(Settings)
+        assertTrue(navigator.switchedTab)
+
+        navigator.navigate(Start)
+        assertTrue(navigator.switchedTab)
+    }
+
+    @Test
+    fun `opening a page does not switch the tab`() {
+        navigator.navigate(Settings)
+
+        navigator.navigate(Details)
+
+        assertFalse(navigator.switchedTab)
+    }
+
+    @Test
+    fun `returning to the active tab's first page does not switch the tab`() {
+        navigator.navigate(Settings)
+        navigator.navigate(Details)
+
+        navigator.navigate(Settings)
+
+        assertFalse(navigator.switchedTab)
+    }
+
+    @Test
+    fun `going back does not count as switching the tab, even if it leads to another one`() {
+        navigator.navigate(Settings)
+
+        navigator.goBack()
+
+        assertFalse(navigator.switchedTab)
     }
 
     private fun assertAt(tab: NavKey, page: NavKey) {
