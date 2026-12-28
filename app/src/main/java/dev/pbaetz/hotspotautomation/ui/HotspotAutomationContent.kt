@@ -1,5 +1,8 @@
 package dev.pbaetz.hotspotautomation.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -58,7 +61,11 @@ fun HotspotAutomationContent(
     Box(modifier = modifier.fillMaxSize()) {
         NavDisplay(
             entries = navigationState.toEntries(remember(navigator) { pageProvider(navigator) }),
-            onBack = navigator::goBack
+            onBack = navigator::goBack,
+            // By default, the swipe shrinks the page. Here it uncovers the previous one, which stays in place.
+            predictivePopTransitionSpec = {
+                EnterTransition.None togetherWith slideOutOfContainer(SlideDirection.End)
+            }
         )
         FloatingNavigationBar(
             tabs = Tab.entries,
