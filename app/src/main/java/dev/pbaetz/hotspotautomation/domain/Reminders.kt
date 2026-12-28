@@ -63,18 +63,22 @@ class Reminders(
     suspend fun add(details: ReminderDetails) {
         if (!details.isValid) return
         mutex.withLock {
-            val id = repository.add(details.trimmed())
+            val id = repository.add(details.trimmed(), firstPeriodOn = today())
             find(id)?.let { repository.update(it.skippingPassedTime(before = null)) }
             update()
         }
     }
 
     /**
-     * Keeps the dates on which the Reminder was done. Does nothing if the [details] are not
-     * [valid][ReminderDetails.isValid].
+     * Keeps the dates on which the Reminder was done. If the user changes how often it repeats, the first
+     * Period begins anew. Does nothing if the [details] are not [valid][ReminderDetails.isValid].
      */
     suspend fun edit(id: Long, details: ReminderDetails) {
-        if (details.isValid) change(id) { it.copy(details = details.trimmed()) }
+        if (!details.isValid) return
+        change(id) {
+            val samePeriods = details.period == it.details.period
+            it.copy(details = details.trimmed(), firstPeriodOn = if (samePeriods) it.firstPeriodOn else today())
+        }
     }
 
     /** A Reminder that is turned off does not notify, but can still be marked as done. */

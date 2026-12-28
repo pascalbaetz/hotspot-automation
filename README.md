@@ -14,7 +14,7 @@ The app leaves a hotspot alone that it did not turn on itself, and once you turn
 - **Leaves you in control:** the app only turns off a hotspot that it turned on itself, and you can pause the Automation at any time.
 - **Test:** checks whether switching the hotspot still works, for example after an Android update.
 - **Session History:** shows when each Session ran and whether the hotspot could be switched, with filters.
-- **Reminders:** for things to do once a week, month or year, such as charging the car to 100%. They notify you when you get in, when you get out or at a set time, in the last days of the week, month or year.
+- **Reminders:** for things to do every week, every 2 months, every year and so on, such as charging the car to 100%. They notify you when you get in, when you get out or at a set time, in the last days of that time.
 - **Notifications:** tell you when the hotspot was switched and when that failed.
 - **English and German**, with a light and a dark theme.
 

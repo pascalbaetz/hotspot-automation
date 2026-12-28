@@ -45,7 +45,7 @@ A recurring task that the user has written down and marks as done themselves, su
 _Avoid_: Task, to-do, alarm, hint
 
 **Period**:
-The calendar week, month or year in which a Reminder has to be done once. When a new one begins, the Reminder is open again.
+One or more calendar weeks, months or years in a row in which a Reminder has to be done once. The first one begins with the calendar week, month or year in which the user creates the Reminder or changes how often it repeats, and the others join on without gaps, whenever the Reminder is done. When a new one begins, the Reminder is open again.
 _Avoid_: Interval, cycle, frequency
 
 **Moment**:

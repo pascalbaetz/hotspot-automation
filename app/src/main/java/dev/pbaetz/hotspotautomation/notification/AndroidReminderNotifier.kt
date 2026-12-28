@@ -12,7 +12,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pbaetz.hotspotautomation.MainActivity
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.alarm.ReminderReceiver
-import dev.pbaetz.hotspotautomation.data.Period
+import dev.pbaetz.hotspotautomation.data.PeriodUnit
 import dev.pbaetz.hotspotautomation.data.Reminder
 import dev.pbaetz.hotspotautomation.domain.ReminderNotifier
 import java.time.LocalDate
@@ -36,10 +36,11 @@ class AndroidReminderNotifier @Inject constructor(@param:ApplicationContext priv
                 NotificationManager.IMPORTANCE_DEFAULT
             )
         )
+        val period = reminder.details.period
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification_reminder)
             .setContentTitle(reminder.details.name)
-            .setContentText(context.getString(reminder.details.period.stillToBeDone))
+            .setContentText(context.resources.getQuantityString(period.unit.stillToBeDone, period.count, period.count))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(openReminders())
             .setAutoCancel(true)
@@ -74,11 +75,11 @@ class AndroidReminderNotifier @Inject constructor(@param:ApplicationContext priv
     /** One notification per Reminder: they share the id and differ in the tag. */
     private fun tag(id: Long) = "reminder-$id"
 
-    private val Period.stillToBeDone: Int
+    private val PeriodUnit.stillToBeDone: Int
         get() = when (this) {
-            Period.Week -> R.string.notification_reminder_week
-            Period.Month -> R.string.notification_reminder_month
-            Period.Year -> R.string.notification_reminder_year
+            PeriodUnit.Week -> R.plurals.notification_reminder_weeks
+            PeriodUnit.Month -> R.plurals.notification_reminder_months
+            PeriodUnit.Year -> R.plurals.notification_reminder_years
         }
 
     companion object {

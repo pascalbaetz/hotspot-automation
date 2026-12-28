@@ -93,18 +93,42 @@
     <string name="session_turning_on_failed">Hotspot konnte nicht eingeschaltet werden</string>
     <string name="session_turning_off_failed">Hotspot konnte nicht ausgeschaltet werden</string>
     <string name="back">Zurück</string>
-    <string name="reminders_empty" formatted="false">Noch keine Erinnerungen. Schreibe auf, was einmal pro Woche, Monat oder Jahr zu erledigen ist, zum Beispiel das Auto auf 100 % zu laden, und markiere es hier als erledigt. Gegen Ende erinnert dich die App daran. Mit der nächsten Woche, dem nächsten Monat oder Jahr ist es wieder offen.</string>
+    <string name="reminders_empty" formatted="false">Noch keine Erinnerungen. Schreibe auf, was jede Woche, alle 2 Monate oder jedes Jahr zu erledigen ist, zum Beispiel das Auto auf 100 % zu laden, und markiere es hier als erledigt. Gegen Ende dieser Zeit erinnert dich die App daran. Ist sie vorbei und beginnt die nächste, ist die Erinnerung wieder offen.</string>
     <string name="reminder_add">Erinnerung hinzufügen</string>
     <string name="reminder_edit">Erinnerung bearbeiten</string>
     <string name="reminder_delete">Erinnerung löschen</string>
     <string name="reminder_name">Name</string>
-    <string name="reminder_period">Zu erledigen einmal pro</string>
+    <string name="reminder_period">Zeitraum</string>
     <string name="period_week">Woche</string>
     <string name="period_month">Monat</string>
     <string name="period_year">Jahr</string>
-    <string name="reminder_once_a_week">Einmal pro Woche</string>
-    <string name="reminder_once_a_month">Einmal pro Monat</string>
-    <string name="reminder_once_a_year">Einmal pro Jahr</string>
+    <!-- Followed by the number and one of the units below -->
+    <string name="reminder_period_count">Einmal in</string>
+    <string name="reminder_period_count_range">Bis zu %1$d</string>
+    <plurals name="reminder_period_weeks">
+        <item quantity="one">Woche</item>
+        <item quantity="other">Wochen</item>
+    </plurals>
+    <plurals name="reminder_period_months">
+        <item quantity="one">Monat</item>
+        <item quantity="other">Monaten</item>
+    </plurals>
+    <plurals name="reminder_period_years">
+        <item quantity="one">Jahr</item>
+        <item quantity="other">Jahren</item>
+    </plurals>
+    <plurals name="reminder_every_weeks">
+        <item quantity="one">Jede Woche</item>
+        <item quantity="other">Alle %1$d Wochen</item>
+    </plurals>
+    <plurals name="reminder_every_months">
+        <item quantity="one">Jeden Monat</item>
+        <item quantity="other">Alle %1$d Monate</item>
+    </plurals>
+    <plurals name="reminder_every_years">
+        <item quantity="one">Jedes Jahr</item>
+        <item quantity="other">Alle %1$d Jahre</item>
+    </plurals>
     <string name="reminder_last_done">Zuletzt erledigt: %1$s</string>
     <string name="reminder_never_done">Noch nie erledigt</string>
     <string name="reminder_mark_as_done">„%1$s“ als erledigt markieren</string>
@@ -130,6 +154,10 @@
         <item quantity="one">Tag des Jahres</item>
         <item quantity="other">Tagen des Jahres</item>
     </plurals>
+    <plurals name="reminder_window_period">
+        <item quantity="one">Tag des Zeitraums</item>
+        <item quantity="other">Tagen des Zeitraums</item>
+    </plurals>
     <string name="reminder_time">Uhrzeit</string>
     <string name="reminder_time_about">Gegen %1$s</string>
     <string name="ok">OK</string>
@@ -139,8 +167,17 @@
     <string name="reminders_connection_unnoticed">Die App kann nicht bemerken, wenn du ein- oder aussteigst. Erinnerungen dafür melden sich nur am letzten Tag.</string>
     <string name="reminders_no_trigger_device">Es ist kein Auslösegerät ausgewählt. Als Ein- und Aussteigen zählt, dass es sich verbindet und trennt.</string>
     <string name="notification_channel_reminders">Erinnerungen</string>
-    <string name="notification_reminder_week">Diese Woche noch zu erledigen</string>
-    <string name="notification_reminder_month">Diesen Monat noch zu erledigen</string>
-    <string name="notification_reminder_year">Dieses Jahr noch zu erledigen</string>
+    <plurals name="notification_reminder_weeks">
+        <item quantity="one">Diese Woche noch zu erledigen</item>
+        <item quantity="other">In diesen %1$d Wochen noch zu erledigen</item>
+    </plurals>
+    <plurals name="notification_reminder_months">
+        <item quantity="one">Diesen Monat noch zu erledigen</item>
+        <item quantity="other">In diesen %1$d Monaten noch zu erledigen</item>
+    </plurals>
+    <plurals name="notification_reminder_years">
+        <item quantity="one">Dieses Jahr noch zu erledigen</item>
+        <item quantity="other">In diesen %1$d Jahren noch zu erledigen</item>
+    </plurals>
     <string name="notification_reminder_done">Erledigt</string>
 </resources>

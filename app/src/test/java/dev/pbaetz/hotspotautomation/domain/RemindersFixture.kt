@@ -5,6 +5,7 @@ import dev.pbaetz.hotspotautomation.data.FakeDeviceRepository
 import dev.pbaetz.hotspotautomation.data.FakeReminderRepository
 import dev.pbaetz.hotspotautomation.data.Moment
 import dev.pbaetz.hotspotautomation.data.Period
+import dev.pbaetz.hotspotautomation.data.PeriodUnit
 import dev.pbaetz.hotspotautomation.data.ReminderDetails
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -84,26 +85,28 @@ open class RemindersFixture {
 
     protected suspend fun Reminders.add(
         name: String,
-        period: Period,
+        unit: PeriodUnit,
         windowDays: Int = 7,
-        moment: Moment = timeOfDay("18:00")
-    ) = add(ReminderDetails(name, period, windowDays, moment))
+        moment: Moment = timeOfDay("18:00"),
+        count: Int = 1
+    ) = add(ReminderDetails(name, Period(count, unit), windowDays, moment))
 
     protected suspend fun Reminders.edit(
         id: Long,
         name: String,
-        period: Period,
-        windowDays: Int = 7,
-        moment: Moment = timeOfDay("18:00")
-    ) = edit(id, ReminderDetails(name, period, windowDays, moment))
+        unit: PeriodUnit,
+        moment: Moment = timeOfDay("18:00"),
+        count: Int = 1
+    ) = edit(id, ReminderDetails(name, Period(count, unit), windowDays = 7, moment))
 
     protected suspend fun Reminders.addDone(
         name: String,
-        period: Period,
+        unit: PeriodUnit,
         windowDays: Int = 7,
-        moment: Moment = timeOfDay("18:00")
+        moment: Moment = timeOfDay("18:00"),
+        count: Int = 1
     ) {
-        add(name, period, windowDays, moment)
+        add(name, unit, windowDays, moment, count)
         markAsDone(idOf(name))
     }
 

@@ -1,6 +1,6 @@
 package dev.pbaetz.hotspotautomation.domain
 
-import dev.pbaetz.hotspotautomation.data.Period
+import dev.pbaetz.hotspotautomation.data.PeriodUnit
 import java.time.DayOfWeek
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -12,7 +12,7 @@ class ReminderCalendarTest : RemindersFixture() {
     fun `the last days of a month follow its length`() = runTest {
         // A leap year
         val reminders = reminders(at = "2028-02-01T09:00")
-        reminders.add(CHARGE, Period.Month, windowDays = 1)
+        reminders.add(CHARGE, PeriodUnit.Month, windowDays = 1)
 
         reminders.runUntil("2028-04-30T23:59")
 
@@ -25,7 +25,7 @@ class ReminderCalendarTest : RemindersFixture() {
     @Test
     fun `with all days chosen, a Reminder notifies from the first to the last day, also in a short month`() = runTest {
         val reminders = reminders(at = "2027-02-01T09:00")
-        reminders.add(CHARGE, Period.Month, windowDays = 31)
+        reminders.add(CHARGE, PeriodUnit.Month, windowDays = 31)
 
         reminders.runUntil("2027-02-28T23:59")
 
@@ -37,7 +37,7 @@ class ReminderCalendarTest : RemindersFixture() {
     fun `the last days of a week can lie across the turn of the year`() = runTest {
         // A Monday
         val reminders = reminders(at = "2026-12-28T09:00")
-        reminders.add(CHARGE, Period.Week, windowDays = 4)
+        reminders.add(CHARGE, PeriodUnit.Week, windowDays = 4)
 
         reminders.runUntil("2027-01-06T23:59")
 
@@ -51,7 +51,7 @@ class ReminderCalendarTest : RemindersFixture() {
     fun `where the week begins on a Sunday, its last day is a Saturday`() = runTest {
         calendar.firstDayOfWeek = DayOfWeek.SUNDAY
         val reminders = reminders(at = "2026-12-28T09:00")
-        reminders.add(CHARGE, Period.Week, windowDays = 1)
+        reminders.add(CHARGE, PeriodUnit.Week, windowDays = 1)
 
         reminders.runUntil("2027-01-08T23:59")
 
@@ -61,7 +61,7 @@ class ReminderCalendarTest : RemindersFixture() {
     @Test
     fun `the last days of a year include a leap day`() = runTest {
         val reminders = reminders(at = "2028-01-01T09:00")
-        reminders.add(CHARGE, Period.Year, windowDays = 307)
+        reminders.add(CHARGE, PeriodUnit.Year, windowDays = 307)
 
         reminders.runUntil("2028-02-29T23:59")
 
@@ -71,7 +71,7 @@ class ReminderCalendarTest : RemindersFixture() {
     @Test
     fun `the time of day stays the same when daylight saving time begins or ends`() = runTest {
         val reminders = reminders(at = "2027-03-27T09:00")
-        reminders.add(CHARGE, Period.Month, windowDays = 5)
+        reminders.add(CHARGE, PeriodUnit.Month, windowDays = 5)
         reminders.runUntil("2027-03-28T23:59")
         assertEquals(listOf("Charge at 2027-03-27T18:00", "Charge at 2027-03-28T18:00"), notifier.sent)
 
@@ -86,7 +86,7 @@ class ReminderCalendarTest : RemindersFixture() {
     fun `a time that daylight saving time skips or repeats still notifies once`() = runTest {
         // The clock goes from 02:00 to 03:00 on this day.
         val reminders = reminders(at = "2027-03-28T00:30")
-        reminders.add(CHARGE, Period.Week, windowDays = 1, moment = timeOfDay("02:30"))
+        reminders.add(CHARGE, PeriodUnit.Week, windowDays = 1, moment = timeOfDay("02:30"))
         reminders.runUntil("2027-03-28T23:59")
         assertEquals(listOf("Charge at 2027-03-28T03:30"), notifier.sent)
 
@@ -101,7 +101,7 @@ class ReminderCalendarTest : RemindersFixture() {
     @Test
     fun `after a change of the time zone, the time of day counts there`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
 
         calendar.timeZone = NEW_YORK
         reminders.refresh()
@@ -113,7 +113,7 @@ class ReminderCalendarTest : RemindersFixture() {
     @Test
     fun `travelling back to the day before does not repeat its notification`() = runTest {
         val reminders = reminders(at = "2027-01-30T09:00")
-        reminders.add(CHARGE, Period.Month, moment = timeOfDay("00:30"))
+        reminders.add(CHARGE, PeriodUnit.Month, moment = timeOfDay("00:30"))
         reminders.runUntil("2027-01-31T01:00")
 
         // It is 30 January there.
@@ -128,7 +128,7 @@ class ReminderCalendarTest : RemindersFixture() {
     @Test
     fun `a clock that was a year ahead for a while does not silence a Reminder`() = runTest {
         val reminders = reminders(at = "2028-01-31T09:00")
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
         reminders.runUntil("2028-01-31T18:00")
         notifier.sent.clear()
 
@@ -142,7 +142,7 @@ class ReminderCalendarTest : RemindersFixture() {
     @Test
     fun `a Reminder marked as done while the clock was a year ahead is open once the clock is right`() = runTest {
         val reminders = reminders(at = "2028-01-31T09:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
 
         passTimeUntil("2027-01-31T09:00")
         reminders.refresh()
@@ -155,7 +155,7 @@ class ReminderCalendarTest : RemindersFixture() {
     @Test
     fun `a Reminder marked as done while the clock was some days ahead stays done in the same Period`() = runTest {
         val reminders = reminders(at = "2027-01-25T09:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
 
         passTimeUntil("2027-01-20T09:00")
 
@@ -165,7 +165,7 @@ class ReminderCalendarTest : RemindersFixture() {
     @Test
     fun `a notification from when the clock was a year ahead goes away once the clock is right`() = runTest {
         val reminders = reminders(at = "2028-01-31T09:00")
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
         reminders.runUntil("2028-01-31T18:00")
 
         passTimeUntil("2027-01-31T09:00")
