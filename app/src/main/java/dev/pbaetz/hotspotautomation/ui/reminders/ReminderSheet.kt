@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.MomentKind
 import dev.pbaetz.hotspotautomation.data.Period
+import dev.pbaetz.hotspotautomation.data.PeriodUnit
 import dev.pbaetz.hotspotautomation.data.Reminder
 import dev.pbaetz.hotspotautomation.data.ReminderDetails
 import dev.pbaetz.hotspotautomation.data.defaultWindowDays
@@ -91,16 +92,17 @@ internal fun ReminderSheet(
     val scope = rememberCoroutineScope()
     val initial = reminder?.details ?: ReminderDetails.NEW
     val name = rememberTextFieldState(initial.name)
-    var period by rememberSaveable { mutableStateOf(initial.period) }
+    var periodUnit by rememberSaveable { mutableStateOf(initial.period.unit) }
+    val periodCount = rememberTextFieldState(initial.period.count.toString())
     val windowDays = rememberTextFieldState(initial.windowDays.toString())
     var momentKind by rememberSaveable { mutableStateOf(initial.moment.kind) }
     // Kept while another Moment is chosen, in case the user returns to it.
     var time by rememberSaveable { mutableStateOf(initial.moment.timeOfDay ?: ReminderDetails.DEFAULT_TIME) }
-    // Without a number, no number of days is valid.
+    // Without a number, neither the Period nor the Reminder Window is valid.
     val details = ReminderDetails(
         name = name.text.toString(),
-        period = period,
-        windowDays = windowDays.text.toString().toIntOrNull() ?: 0,
+        period = Period(periodCount.number, periodUnit),
+        windowDays = windowDays.number,
         moment = momentKind.at(time)
     )
     // A second tap while the sheet slides out must not save again.
@@ -130,14 +132,15 @@ internal fun ReminderSheet(
             NameField(name, focusAtFirst = reminder == null)
             SegmentedChoice(
                 title = stringResource(R.string.reminder_period),
-                options = Period.entries,
+                options = PeriodUnit.entries,
                 optionTitle = { stringResource(it.title) },
-                chosen = period,
+                chosen = periodUnit,
                 onChoose = {
-                    if (it != period) windowDays.setTextAndPlaceCursorAtEnd("${it.defaultWindowDays}")
-                    period = it
+                    if (it != periodUnit) windowDays.setTextAndPlaceCursorAtEnd("${it.defaultWindowDays}")
+                    periodUnit = it
                 }
             )
+            PeriodCountField(periodCount, details.period)
             MomentChoice(chosen = momentKind, time = time, onChoose = { momentKind = it }, onChooseTime = { time = it })
             WindowDaysField(windowDays, details)
             Button(
@@ -250,26 +253,65 @@ private fun ConnectionExplanation(@StringRes text: Int, modifier: Modifier = Mod
     )
 }
 
-/** Together with its label and suffix, it reads like "Remind me in the last 7 days of the month". */
+/** Together with its label and suffix, it reads like "Once every 2 weeks". */
+@Composable
+private fun PeriodCountField(state: TextFieldState, period: Period, modifier: Modifier = Modifier) {
+    NumberField(
+        state = state,
+        label = stringResource(R.string.reminder_period_count),
+        suffix = pluralStringResource(period.unit.countUnit, period.count),
+        range = stringResource(R.string.reminder_period_count_range, Period.MAX_COUNT),
+        isError = !period.isValid,
+        modifier = modifier
+    )
+}
+
+/**
+ * Together with its label and suffix, it reads like "Remind me in the last 7 days of the month". While
+ * the [period][ReminderDetails.period] is not valid, there is no range to check the number against.
+ */
 @Composable
 private fun WindowDaysField(state: TextFieldState, details: ReminderDetails, modifier: Modifier = Modifier) {
+    val period = details.period
+    NumberField(
+        state = state,
+        label = stringResource(R.string.reminder_window),
+        suffix = pluralStringResource(period.windowUnit, details.windowDays),
+        range = if (period.isValid) stringResource(R.string.reminder_window_range, period.maxWindowDays) else "",
+        isError = period.isValid && !details.hasValidWindow,
+        modifier = modifier
+    )
+}
+
+/** The [range] says which numbers are valid. */
+@Composable
+private fun NumberField(
+    state: TextFieldState,
+    label: String,
+    suffix: String,
+    range: String,
+    isError: Boolean,
+    modifier: Modifier = Modifier
+) {
     OutlinedTextField(
         state = state,
         modifier = modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.reminder_window)) },
-        suffix = { Text(pluralStringResource(details.period.windowUnit, details.windowDays)) },
-        supportingText = {
-            Text(stringResource(R.string.reminder_window_range, details.period.maxWindowDays))
-        },
-        isError = !details.hasValidWindow,
+        label = { Text(label) },
+        suffix = { Text(suffix) },
+        supportingText = { Text(range) },
+        isError = isError,
         inputTransformation = DigitsOnly,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         lineLimits = TextFieldLineLimits.SingleLine
     )
 }
 
-/** Three are enough for the days of a year. */
-private val DigitsOnly = InputTransformation.maxLength(3).then {
+/** 0 if the field is empty. */
+private val TextFieldState.number: Int
+    get() = text.toString().toIntOrNull() ?: 0
+
+/** Five are enough for the days of the longest Period. */
+private val DigitsOnly = InputTransformation.maxLength(5).then {
     if (!asCharSequence().all(Char::isDigit)) revertAllChanges()
 }
 
@@ -319,17 +361,25 @@ private fun TimeDialog(time: LocalTime, onChoose: (LocalTime) -> Unit, onDismiss
 private val ClockFaceMinHeight = 500.dp
 
 private val Period.windowUnit: Int
-    get() = when (this) {
-        Period.Week -> R.plurals.reminder_window_week
-        Period.Month -> R.plurals.reminder_window_month
-        Period.Year -> R.plurals.reminder_window_year
+    get() = when {
+        count > 1 -> R.plurals.reminder_window_period
+        unit == PeriodUnit.Week -> R.plurals.reminder_window_week
+        unit == PeriodUnit.Month -> R.plurals.reminder_window_month
+        else -> R.plurals.reminder_window_year
     }
 
-private val Period.title: Int
+private val PeriodUnit.countUnit: Int
     get() = when (this) {
-        Period.Week -> R.string.period_week
-        Period.Month -> R.string.period_month
-        Period.Year -> R.string.period_year
+        PeriodUnit.Week -> R.plurals.reminder_period_weeks
+        PeriodUnit.Month -> R.plurals.reminder_period_months
+        PeriodUnit.Year -> R.plurals.reminder_period_years
+    }
+
+private val PeriodUnit.title: Int
+    get() = when (this) {
+        PeriodUnit.Week -> R.string.period_week
+        PeriodUnit.Month -> R.string.period_month
+        PeriodUnit.Year -> R.string.period_year
     }
 
 private val MomentKind.title: Int

@@ -24,14 +24,14 @@ class DefaultReminderRepositoryTest {
 
     @Test
     fun `a new Reminder without a time and dates comes back as it was added`() = runTest {
-        val id = repository.add(WASH)
+        val id = repository.add(WASH, ADDED_ON)
 
-        assertEquals(listOf(Reminder(id, WASH)), repository.reminders.first())
+        assertEquals(listOf(Reminder(id, WASH, ADDED_ON)), repository.reminders.first())
     }
 
     @Test
     fun `the time and every date come back as they were stored`() = runTest {
-        val changed = changedReminder(id = repository.add(WASH))
+        val changed = changedReminder(id = repository.add(WASH, ADDED_ON))
 
         repository.update(changed)
 
@@ -40,14 +40,18 @@ class DefaultReminderRepositoryTest {
 
     @Test
     fun `the time and the dates are stored as ISO 8601 text`() = runTest {
-        repository.update(changedReminder(id = repository.add(WASH)))
+        repository.update(changedReminder(id = repository.add(WASH, ADDED_ON)))
 
-        assertEquals(listOf("08:05", "2026-12-27", "2025-01-02", "2026-12-26", "2026-12-25"), storedTexts())
+        assertEquals(
+            listOf("08:05", "2026-12-24", "2026-12-27", "2025-01-02", "2026-12-26", "2026-12-25"),
+            storedTexts()
+        )
     }
 
     private fun changedReminder(id: Long) = Reminder(
         id = id,
         details = WASH.copy(moment = Moment.TimeOfDay(LocalTime.of(8, 5))),
+        firstPeriodOn = LocalDate.of(2026, 12, 24),
         enabled = false,
         lastDoneOn = LocalDate.of(2026, 12, 27),
         previouslyDoneOn = LocalDate.of(2025, 1, 2),
@@ -57,7 +61,7 @@ class DefaultReminderRepositoryTest {
 
     private suspend fun storedTexts(): List<String> = database.useReaderConnection {
         it.usePrepared(
-            "SELECT time, lastDoneOn, previouslyDoneOn, lastNotifiedOn, timePassedOn FROM reminders"
+            "SELECT time, firstPeriodOn, lastDoneOn, previouslyDoneOn, lastNotifiedOn, timePassedOn FROM reminders"
         ) { row ->
             row.step()
             List(row.getColumnCount(), row::getText)
@@ -65,6 +69,8 @@ class DefaultReminderRepositoryTest {
     }
 
     private companion object {
-        val WASH = ReminderDetails("Wash the car", Period.Month, windowDays = 7, moment = Moment.GettingOut)
+        val ADDED_ON: LocalDate = LocalDate.of(2026, 12, 23)
+        val WASH =
+            ReminderDetails("Wash the car", Period(2, PeriodUnit.Month), windowDays = 7, moment = Moment.GettingOut)
     }
 }

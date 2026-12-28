@@ -7,6 +7,8 @@ import java.time.LocalDate
  * [Reminders][dev.pbaetz.hotspotautomation.domain.Reminders] can tell.
  *
  * @property id never used again for another Reminder
+ * @property firstPeriodOn a day in the calendar week, month or year with which the first Period begins.
+ * The others join on without gaps, in both directions.
  * @property enabled false while the user has turned it off, so that it does not notify
  * @property lastDoneOn null if it was never done
  * @property previouslyDoneOn what [lastDoneOn] was before, to undo marking it as done
@@ -17,6 +19,7 @@ import java.time.LocalDate
 data class Reminder(
     val id: Long,
     val details: ReminderDetails,
+    val firstPeriodOn: LocalDate,
     val enabled: Boolean = true,
     val lastDoneOn: LocalDate? = null,
     val previouslyDoneOn: LocalDate? = null,

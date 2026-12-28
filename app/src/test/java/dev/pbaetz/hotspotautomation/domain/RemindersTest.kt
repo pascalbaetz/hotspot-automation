@@ -1,6 +1,6 @@
 package dev.pbaetz.hotspotautomation.domain
 
-import dev.pbaetz.hotspotautomation.data.Period
+import dev.pbaetz.hotspotautomation.data.PeriodUnit
 import java.time.DayOfWeek
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
@@ -17,7 +17,7 @@ class RemindersTest : RemindersFixture() {
     fun `a new Reminder is open and was never done`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
 
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
 
         assertEquals(listOf("Charge: open, never done"), reminders.shown())
     }
@@ -25,7 +25,7 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `a Reminder marked as done is done and shows the date`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
 
         reminders.markAsDone(idOf(CHARGE))
 
@@ -35,7 +35,7 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `a monthly Reminder is open again on the first day of the next month`() = runTest {
         val reminders = reminders(at = "2028-02-01T00:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
 
         // A leap year
         passTimeUntil("2028-02-29T23:59")
@@ -48,7 +48,7 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `a yearly Reminder is open again on the first day of the next year`() = runTest {
         val reminders = reminders(at = "2027-03-10T12:00")
-        reminders.addDone(CHARGE, Period.Year)
+        reminders.addDone(CHARGE, PeriodUnit.Year)
 
         passTimeUntil("2027-12-31T23:59")
         assertEquals(listOf("Charge: done, last done 2027-03-10"), reminders.shown())
@@ -61,7 +61,7 @@ class RemindersTest : RemindersFixture() {
     fun `a weekly Reminder stays done in a week across the turn of the year`() = runTest {
         // A Monday
         val reminders = reminders(at = "2026-12-28T12:00")
-        reminders.addDone(CHARGE, Period.Week)
+        reminders.addDone(CHARGE, PeriodUnit.Week)
 
         passTimeUntil("2027-01-03T23:59")
         assertEquals(listOf("Charge: done, last done 2026-12-28"), reminders.shown())
@@ -75,7 +75,7 @@ class RemindersTest : RemindersFixture() {
         calendar.firstDayOfWeek = DayOfWeek.SUNDAY
         // A Saturday
         val reminders = reminders(at = "2027-01-02T12:00")
-        reminders.addDone(CHARGE, Period.Week)
+        reminders.addDone(CHARGE, PeriodUnit.Week)
 
         passTimeUntil("2027-01-03T00:00")
 
@@ -85,7 +85,7 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `undoing restores that a Reminder was never done`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
 
         reminders.undoMarkingAsDone(idOf(CHARGE))
 
@@ -95,7 +95,7 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `undoing restores the previous date, also later in the Period`() = runTest {
         val reminders = reminders(at = "2027-01-15T09:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
         passTimeUntil("2027-02-03T09:00")
         reminders.markAsDone(idOf(CHARGE))
 
@@ -108,7 +108,7 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `once the next Period has begun, there is nothing left to undo`() = runTest {
         val reminders = reminders(at = "2027-01-15T09:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
         passTimeUntil("2027-02-01T00:00")
 
         reminders.undoMarkingAsDone(idOf(CHARGE))
@@ -119,7 +119,7 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `marking a Reminder as done again in the same Period keeps the date and what undoing restores`() = runTest {
         val reminders = reminders(at = "2027-01-15T09:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
         passTimeUntil("2027-02-03T09:00")
         reminders.markAsDone(idOf(CHARGE))
         passTimeUntil("2027-02-04T09:00")
@@ -134,11 +134,11 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `editing a Reminder changes its name and keeps the dates`() = runTest {
         val reminders = reminders(at = "2027-01-15T09:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
         passTimeUntil("2027-02-03T09:00")
         reminders.markAsDone(idOf(CHARGE))
 
-        reminders.edit(idOf(CHARGE), "Charge to 100%", Period.Month)
+        reminders.edit(idOf(CHARGE), "Charge to 100%", PeriodUnit.Month)
         assertEquals(listOf("Charge to 100%: done, last done 2027-02-03"), reminders.shown())
 
         reminders.undoMarkingAsDone(idOf("Charge to 100%"))
@@ -148,25 +148,25 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `after changing the Period, a Reminder is open unless it was done in the new one`() = runTest {
         val reminders = reminders(at = "2027-02-03T09:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
         passTimeUntil("2027-02-20T09:00")
 
-        reminders.edit(idOf(CHARGE), CHARGE, Period.Week)
+        reminders.edit(idOf(CHARGE), CHARGE, PeriodUnit.Week)
         assertEquals(listOf("Charge: open, last done 2027-02-03"), reminders.shown())
 
-        reminders.edit(idOf(CHARGE), CHARGE, Period.Year)
+        reminders.edit(idOf(CHARGE), CHARGE, PeriodUnit.Year)
         assertEquals(listOf("Charge: done, last done 2027-02-03"), reminders.shown())
     }
 
     @Test
     fun `editing a Reminder and marking it as done at the same time loses neither`() = runTest {
         val reminders = reminders(at = "2027-02-03T09:00")
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
         val id = idOf(CHARGE)
 
         listOf(
             launch { reminders.markAsDone(id) },
-            launch { reminders.edit(id, "Charge to 100%", Period.Month) }
+            launch { reminders.edit(id, "Charge to 100%", PeriodUnit.Month) }
         ).joinAll()
 
         assertEquals(listOf("Charge to 100%: done, last done 2027-02-03"), reminders.shown())
@@ -175,8 +175,8 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `a deleted Reminder is gone and the others stay`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
-        reminders.add(CHARGE, Period.Month)
-        reminders.add(TYRES, Period.Year)
+        reminders.add(CHARGE, PeriodUnit.Month)
+        reminders.add(TYRES, PeriodUnit.Year)
 
         reminders.delete(idOf(CHARGE))
 
@@ -186,10 +186,10 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `without a name, nothing is saved`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
 
-        reminders.add(" ", Period.Month)
-        reminders.edit(idOf(CHARGE), "", Period.Month)
+        reminders.add(" ", PeriodUnit.Month)
+        reminders.edit(idOf(CHARGE), "", PeriodUnit.Month)
 
         assertEquals(listOf("Charge: open, never done"), reminders.shown())
     }
@@ -198,9 +198,9 @@ class RemindersTest : RemindersFixture() {
     fun `spaces around the name are left out`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
 
-        reminders.add(" Charge ", Period.Month)
-        reminders.add(TYRES, Period.Year)
-        reminders.edit(idOf(TYRES), "Winter tyres ", Period.Year)
+        reminders.add(" Charge ", PeriodUnit.Month)
+        reminders.add(TYRES, PeriodUnit.Year)
+        reminders.edit(idOf(TYRES), "Winter tyres ", PeriodUnit.Year)
 
         assertEquals(listOf("Charge: open, never done", "Winter tyres: open, never done"), reminders.shown())
     }
@@ -208,10 +208,10 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `open Reminders come first, and both groups keep the order in which they were added`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
-        reminders.addDone("A", Period.Month)
-        reminders.add("B", Period.Month)
-        reminders.addDone("C", Period.Year)
-        reminders.add("D", Period.Week)
+        reminders.addDone("A", PeriodUnit.Month)
+        reminders.add("B", PeriodUnit.Month)
+        reminders.addDone("C", PeriodUnit.Year)
+        reminders.add("D", PeriodUnit.Week)
 
         assertEquals(listOf("B", "D", "A", "C"), reminders.list.first().map { it.reminder.details.name })
     }
@@ -219,7 +219,7 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `a Reminder done just after midnight stays done after travelling back to the previous Period`() = runTest {
         val reminders = reminders(at = "2027-02-01T01:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
 
         // It is 31 January there.
         calendar.timeZone = NEW_YORK
@@ -236,7 +236,7 @@ class RemindersTest : RemindersFixture() {
     fun `a Reminder is open as soon as a change of the time zone begins the next Period`() = runTest {
         calendar.timeZone = NEW_YORK
         val reminders = reminders(at = "2027-01-31T20:00")
-        reminders.addDone(CHARGE, Period.Month)
+        reminders.addDone(CHARGE, PeriodUnit.Month)
 
         calendar.timeZone = BERLIN
 
@@ -246,10 +246,10 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `Reminders that are turned off come last, whether they are done or not`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
-        reminders.add("A", Period.Month)
-        reminders.addDone("B", Period.Month)
-        reminders.addDone("C", Period.Month)
-        reminders.add("D", Period.Month)
+        reminders.add("A", PeriodUnit.Month)
+        reminders.addDone("B", PeriodUnit.Month)
+        reminders.addDone("C", PeriodUnit.Month)
+        reminders.add("D", PeriodUnit.Month)
 
         reminders.setEnabled(idOf("A"), false)
         reminders.setEnabled(idOf("B"), false)
@@ -260,7 +260,7 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `a Reminder is due while it is turned on, open and in its Reminder Window`() = runTest {
         val reminders = reminders(at = "2027-01-29T23:59")
-        reminders.add(CHARGE, Period.Month, windowDays = 2)
+        reminders.add(CHARGE, PeriodUnit.Month, windowDays = 2)
         val id = idOf(CHARGE)
         assertFalse(reminders.anyDue.first())
 
@@ -285,8 +285,8 @@ class RemindersTest : RemindersFixture() {
     @Test
     fun `with a Reminder Window that is not valid, nothing is saved`() = runTest {
         val reminders = reminders(at = "2026-12-27T09:00")
-        reminders.add(CHARGE, Period.Week, windowDays = 8)
-        reminders.add(TYRES, Period.Year, windowDays = 0)
+        reminders.add(CHARGE, PeriodUnit.Week, windowDays = 8)
+        reminders.add(TYRES, PeriodUnit.Year, windowDays = 0)
         assertEquals(emptyList<String>(), reminders.shown())
     }
 }

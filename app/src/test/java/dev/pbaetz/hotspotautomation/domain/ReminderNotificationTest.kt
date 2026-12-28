@@ -1,6 +1,6 @@
 package dev.pbaetz.hotspotautomation.domain
 
-import dev.pbaetz.hotspotautomation.data.Period
+import dev.pbaetz.hotspotautomation.data.PeriodUnit
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -10,7 +10,7 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `an open Reminder notifies once a day at its time in the last days of the Period`() = runTest {
         val reminders = reminders(at = "2027-01-15T09:00")
-        reminders.add(CHARGE, Period.Month, windowDays = 2, moment = timeOfDay("18:00"))
+        reminders.add(CHARGE, PeriodUnit.Month, windowDays = 2, moment = timeOfDay("18:00"))
 
         reminders.runUntil("2027-01-31T23:59")
 
@@ -20,7 +20,7 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `a Reminder that is done does not notify until the next Period's window`() = runTest {
         val reminders = reminders(at = "2027-01-15T09:00")
-        reminders.addDone(CHARGE, Period.Month, windowDays = 1)
+        reminders.addDone(CHARGE, PeriodUnit.Month, windowDays = 1)
 
         reminders.runUntil("2027-02-28T23:59")
 
@@ -30,7 +30,7 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `a missed Period lapses without further notifications`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        reminders.add(CHARGE, Period.Month, windowDays = 1)
+        reminders.add(CHARGE, PeriodUnit.Month, windowDays = 1)
 
         reminders.runUntil("2027-02-27T23:59")
 
@@ -40,7 +40,7 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `while it is turned off, a Reminder does not notify`() = runTest {
         val reminders = reminders(at = "2027-01-30T09:00")
-        reminders.add(CHARGE, Period.Month, windowDays = 2)
+        reminders.add(CHARGE, PeriodUnit.Month, windowDays = 2)
 
         reminders.setEnabled(idOf(CHARGE), false)
         reminders.runUntil("2027-01-31T09:00")
@@ -54,8 +54,8 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `without a Reminder that is turned on, no alarm is set`() = runTest {
         val reminders = reminders(at = "2027-01-30T09:00")
-        reminders.add(CHARGE, Period.Month)
-        reminders.add(TYRES, Period.Year)
+        reminders.add(CHARGE, PeriodUnit.Month)
+        reminders.add(TYRES, PeriodUnit.Year)
 
         reminders.setEnabled(idOf(CHARGE), false)
         reminders.delete(idOf(TYRES))
@@ -66,7 +66,7 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `the notification goes away when the Reminder is done, turned off or deleted`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        listOf("A", "B", "C", "D").forEach { reminders.add(it, Period.Month) }
+        listOf("A", "B", "C", "D").forEach { reminders.add(it, PeriodUnit.Month) }
         reminders.runUntil("2027-01-31T18:00")
         assertEquals(listOf("A", "B", "C", "D"), notifier.visible.toList())
 
@@ -80,7 +80,7 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `the notification stays until its Period ends`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        reminders.add(CHARGE, Period.Month, windowDays = 1)
+        reminders.add(CHARGE, PeriodUnit.Month, windowDays = 1)
 
         reminders.runUntil("2027-01-31T23:59")
         assertEquals(listOf(CHARGE), notifier.visible.toList())
@@ -92,7 +92,7 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `done on the notification marks the Reminder as done`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
         reminders.runUntil("2027-01-31T20:00")
         val notification = notifier.notificationAbout(CHARGE)
 
@@ -105,7 +105,7 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `done on a notification that Android has not removed in time does not count for the new Period`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
         reminders.runUntil("2027-01-31T20:00")
         val notification = notifier.notificationAbout(CHARGE)
         // The alarm at midnight is late.
@@ -120,7 +120,7 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `done on an old notification does not count for a new Period that has notified meanwhile`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        reminders.add(CHARGE, Period.Month, windowDays = 31)
+        reminders.add(CHARGE, PeriodUnit.Month, windowDays = 31)
         reminders.runUntil("2027-01-31T20:00")
         val old = notifier.notificationAbout(CHARGE)
         alarm.cancel()
@@ -140,7 +140,7 @@ class ReminderNotificationTest : RemindersFixture() {
 
     @Test
     fun `if the phone was off at the set time, the notification comes later on the same day`() = runTest {
-        reminders(at = "2027-01-30T09:00").add(CHARGE, Period.Month, windowDays = 2)
+        reminders(at = "2027-01-30T09:00").add(CHARGE, PeriodUnit.Month, windowDays = 2)
         alarm.cancel()
         passTimeUntil("2027-01-30T21:30")
 
@@ -153,7 +153,7 @@ class ReminderNotificationTest : RemindersFixture() {
 
     @Test
     fun `if the phone was off for the rest of the day, that notification is dropped`() = runTest {
-        reminders(at = "2027-01-30T09:00").add(CHARGE, Period.Month, windowDays = 2)
+        reminders(at = "2027-01-30T09:00").add(CHARGE, PeriodUnit.Month, windowDays = 2)
         alarm.cancel()
         passTimeUntil("2027-01-31T00:10")
 
@@ -168,7 +168,7 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `there is only one notification a day, whatever the user changes`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
         reminders.runUntil("2027-01-31T18:00")
         val id = idOf(CHARGE)
 
@@ -176,7 +176,7 @@ class ReminderNotificationTest : RemindersFixture() {
         reminders.undoMarkingAsDone(id)
         reminders.setEnabled(id, false)
         reminders.setEnabled(id, true)
-        reminders.edit(id, CHARGE, Period.Week, moment = timeOfDay("20:00"))
+        reminders.edit(id, CHARGE, PeriodUnit.Week, moment = timeOfDay("20:00"))
         restartProcess().refresh()
         reminders.runUntil("2027-01-31T23:59")
 
@@ -187,7 +187,7 @@ class ReminderNotificationTest : RemindersFixture() {
     fun `a notification that Android blocks comes once it is allowed on the same day`() = runTest {
         notifier.blocked = true
         val reminders = reminders(at = "2027-01-30T09:00")
-        reminders.add(CHARGE, Period.Month, windowDays = 2)
+        reminders.add(CHARGE, PeriodUnit.Month, windowDays = 2)
         reminders.runUntil("2027-01-30T19:00")
 
         notifier.blocked = false
@@ -200,9 +200,9 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `changing the time of day moves the notification`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        reminders.add(CHARGE, Period.Month, moment = timeOfDay("18:00"))
+        reminders.add(CHARGE, PeriodUnit.Month, moment = timeOfDay("18:00"))
 
-        reminders.edit(idOf(CHARGE), CHARGE, Period.Month, moment = timeOfDay("12:15"))
+        reminders.edit(idOf(CHARGE), CHARGE, PeriodUnit.Month, moment = timeOfDay("12:15"))
         reminders.runUntil("2027-01-31T23:59")
 
         assertEquals(listOf("Charge at 2027-01-31T12:15"), notifier.sent)
@@ -211,12 +211,12 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `a time that has already passed when the user changes something counts from the next day`() = runTest {
         val reminders = reminders(at = "2027-01-28T09:00")
-        reminders.add("Added", Period.Month, moment = timeOfDay("08:00"))
-        reminders.add("Moved", Period.Month, moment = timeOfDay("18:00"))
-        reminders.edit(idOf("Moved"), "Moved", Period.Month, moment = timeOfDay("08:00"))
-        reminders.add("Turned on", Period.Month, moment = timeOfDay("10:00"))
+        reminders.add("Added", PeriodUnit.Month, moment = timeOfDay("08:00"))
+        reminders.add("Moved", PeriodUnit.Month, moment = timeOfDay("18:00"))
+        reminders.edit(idOf("Moved"), "Moved", PeriodUnit.Month, moment = timeOfDay("08:00"))
+        reminders.add("Turned on", PeriodUnit.Month, moment = timeOfDay("10:00"))
         reminders.setEnabled(idOf("Turned on"), false)
-        reminders.addDone("Undone", Period.Month, moment = timeOfDay("10:00"))
+        reminders.addDone("Undone", PeriodUnit.Month, moment = timeOfDay("10:00"))
         reminders.runUntil("2027-01-28T11:00")
         reminders.setEnabled(idOf("Turned on"), true)
         reminders.undoMarkingAsDone(idOf("Undone"))
@@ -239,10 +239,10 @@ class ReminderNotificationTest : RemindersFixture() {
     @Test
     fun `a change while the alarm is late does not cost the notification`() = runTest {
         val reminders = reminders(at = "2027-01-31T09:00")
-        reminders.add(CHARGE, Period.Month)
+        reminders.add(CHARGE, PeriodUnit.Month)
         passTimeUntil("2027-01-31T18:10")
 
-        reminders.edit(idOf(CHARGE), "Charge to 100%", Period.Month)
+        reminders.edit(idOf(CHARGE), "Charge to 100%", PeriodUnit.Month)
 
         assertEquals(listOf("Charge to 100% at 2027-01-31T18:10"), notifier.sent)
     }

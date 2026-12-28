@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +35,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.data.Period
+import dev.pbaetz.hotspotautomation.data.PeriodUnit
 import dev.pbaetz.hotspotautomation.data.Reminder
 import dev.pbaetz.hotspotautomation.data.ReminderDetails
 import dev.pbaetz.hotspotautomation.domain.ListedReminder
@@ -234,6 +236,7 @@ private fun ReminderCard(
     modifier: Modifier = Modifier
 ) {
     val reminder = listed.reminder
+    val period = reminder.details.period
     val markAsDone = stringResource(R.string.reminder_mark_as_done, reminder.details.name)
     val enabledTitle = stringResource(R.string.reminder_enabled, reminder.details.name)
     Card(onClick = onEdit, modifier = modifier.fillMaxWidth()) {
@@ -255,7 +258,7 @@ private fun ReminderCard(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    text = stringResource(reminder.details.period.oncePerPeriod),
+                    text = pluralStringResource(period.unit.repetition, period.count, period.count),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -269,25 +272,26 @@ private fun ReminderCard(
     }
 }
 
-private val Period.oncePerPeriod: Int
+private val PeriodUnit.repetition: Int
     get() = when (this) {
-        Period.Week -> R.string.reminder_once_a_week
-        Period.Month -> R.string.reminder_once_a_month
-        Period.Year -> R.string.reminder_once_a_year
+        PeriodUnit.Week -> R.plurals.reminder_every_weeks
+        PeriodUnit.Month -> R.plurals.reminder_every_months
+        PeriodUnit.Year -> R.plurals.reminder_every_years
     }
 
 private fun previewReminder(id: Long, name: String, period: Period, lastDoneOn: LocalDate? = null) = Reminder(
     id = id,
     details = ReminderDetails.NEW.copy(name = name, period = period),
+    firstPeriodOn = LocalDate.parse("2026-12-27"),
     lastDoneOn = lastDoneOn
 )
 
 @Preview
 @Composable
 private fun RemindersPreview() {
-    val charge = previewReminder(1, "Charge to 100%", Period.Month, LocalDate.parse("2026-11-28"))
-    val wash = previewReminder(2, "Wash the car", Period.Week, LocalDate.parse("2026-12-27"))
-    val tyres = previewReminder(3, "Check the tyres", Period.Year).copy(enabled = false)
+    val charge = previewReminder(1, "Charge to 100%", Period(1, PeriodUnit.Month), LocalDate.parse("2026-11-28"))
+    val wash = previewReminder(2, "Wash the car", Period(2, PeriodUnit.Week), LocalDate.parse("2026-12-27"))
+    val tyres = previewReminder(3, "Check the tyres", Period(1, PeriodUnit.Year)).copy(enabled = false)
     HotspotAutomationTheme {
         RemindersScreen(
             uiState = RemindersUiState(
