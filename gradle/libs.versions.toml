@@ -14,7 +14,7 @@ room = "3.0.3"
 coroutines = "1.9.0"
 activityCompose = "1.13.1"
 # Hilt 2.61 cannot read the metadata of Kotlin 2.5: https://github.com/google/dagger/issues/5415
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 ksp = "2.3.16"
 hilt = "2.61"
 composeBom = "2026.12.00"
