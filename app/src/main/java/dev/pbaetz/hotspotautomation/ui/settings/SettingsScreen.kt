@@ -1,13 +1,16 @@
 package dev.pbaetz.hotspotautomation.ui.settings
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pbaetz.hotspotautomation.BuildConfig
 import dev.pbaetz.hotspotautomation.R
 import dev.pbaetz.hotspotautomation.language.AppLanguage
 import dev.pbaetz.hotspotautomation.ui.Page
@@ -42,9 +45,20 @@ private fun SettingsScreen(
             PageColumn(padding) {
                 NotificationsSection(enabled = uiState.notificationsEnabled, onChange = onToggleNotifications)
                 LanguageSection(language = uiState.language, onChooseLanguage = onChooseLanguage)
+                AppVersion(modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
+}
+
+@Composable
+private fun AppVersion(modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(R.string.app_version, BuildConfig.VERSION_NAME),
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall
+    )
 }
 
 @Preview
