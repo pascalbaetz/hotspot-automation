@@ -37,7 +37,7 @@ class AndroidReminderNotifier @Inject constructor(@param:ApplicationContext priv
             )
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notifications_filled)
+            .setSmallIcon(R.drawable.ic_notification_reminder)
             .setContentTitle(reminder.details.name)
             .setContentText(context.getString(reminder.details.period.stillToBeDone))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
