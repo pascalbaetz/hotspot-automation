@@ -118,6 +118,18 @@ class ReminderPeriodTest : RemindersFixture() {
     }
 
     @Test
+    fun `a notification goes away if a longer Period moves the Reminder Window to a later month`() = runTest {
+        val reminders = reminders(at = "2027-01-31T09:00")
+        reminders.add(CHARGE, PeriodUnit.Month)
+        reminders.runUntil("2027-01-31T18:00")
+        assertEquals(1, notifier.visible.size)
+
+        reminders.edit(idOf(CHARGE), CHARGE, PeriodUnit.Month, count = 2)
+
+        assertEquals(0, notifier.visible.size)
+    }
+
+    @Test
     fun `after a change of the first day of the week, Periods still join on without gaps`() = runTest {
         // A Wednesday
         val reminders = reminders(at = "2027-01-06T09:00")

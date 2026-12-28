@@ -37,9 +37,15 @@ internal class ReminderCalendar(private val phoneCalendar: PhoneCalendar) {
     fun mayNotify(reminder: Reminder, date: LocalDate): Boolean = reminder.enabled && !isDone(reminder, date) &&
         isInWindow(reminder, date) && !reminder.lastNotifiedOn.stillCountsOn(date)
 
-    /** Whether a notification of this Reminder, should there be one, still applies on [date]. */
-    fun canHaveNotification(reminder: Reminder, date: LocalDate): Boolean =
-        reminder.enabled && !isDone(reminder, date) && isInPeriodOf(reminder, date, reminder.lastNotifiedOn)
+    /**
+     * Whether a notification of this Reminder, should there be one, still applies on [date]. It no longer
+     * does if a change of the Reminder has moved the Reminder Window away from the day it is from.
+     */
+    fun canHaveNotification(reminder: Reminder, date: LocalDate): Boolean {
+        val notifiedOn = reminder.lastNotifiedOn ?: return false
+        return reminder.enabled && !isDone(reminder, date) && isInPeriodOf(reminder, date, notifiedOn) &&
+            isInWindow(reminder, notifiedOn)
+    }
 
     /**
      * When the Reminder notifies next, or earlier than that, when its notification goes away with its
