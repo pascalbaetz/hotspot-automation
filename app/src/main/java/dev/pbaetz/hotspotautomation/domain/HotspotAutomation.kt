@@ -3,8 +3,12 @@ package dev.pbaetz.hotspotautomation.domain
 import dev.pbaetz.hotspotautomation.data.DeviceRepository
 import dev.pbaetz.hotspotautomation.data.FailedToggle
 import dev.pbaetz.hotspotautomation.data.HotspotOwnership
+import dev.pbaetz.hotspotautomation.data.SessionHistoryRepository
+import dev.pbaetz.hotspotautomation.data.SessionOutcome
 import dev.pbaetz.hotspotautomation.data.SessionRecord
+import dev.pbaetz.hotspotautomation.data.SwitchFailure
 import dev.pbaetz.hotspotautomation.data.Toggle
+import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -29,13 +33,14 @@ import kotlinx.coroutines.sync.withLock
  * [deviceRepository]. It runs in [scope], which lives as long as the app process.
  *
  * The Session is persisted, so that a new instance in a restarted process continues it, unless the
- * phone has restarted in between. Time comes from [clock], so that the Grace Period also counts
- * while the phone sleeps or the process is gone.
+ * phone has restarted in between. Once it has ended, it goes to the [history]. Time comes from
+ * [clock], so that the Grace Period also counts while the phone sleeps or the process is gone.
  */
 class HotspotAutomation(
     private val hotspot: HotspotController,
-    private val notifier: Notifier,
+    notifier: Notifier,
     private val deviceRepository: DeviceRepository,
+    private val history: SessionHistoryRepository,
     private val connections: DeviceConnections,
     private val prerequisites: Prerequisites,
     private val clock: PhoneClock,
@@ -53,13 +58,11 @@ class HotspotAutomation(
     /** The second attempt to turn the hotspot on or off, while it waits for [RETRY_DELAY]. */
     private val retry = LockedTimer(scope, mutex)
 
-    /** Runs a test once the user has had time to lock the phone. */
-    private val testTimer = LockedTimer(scope, mutex)
-
-    private val mutableTest = MutableStateFlow<HotspotTest>(HotspotTest.None)
+    private val tester = HotspotTester(hotspot, scope, mutex)
+    private val reporter = ToggleReporter(notifier, deviceRepository)
 
     /** The test the user started last, see [startTest]. */
-    val test: StateFlow<HotspotTest> = mutableTest.asStateFlow()
+    val test: StateFlow<HotspotTest> = tester.test
 
     /** Whether the Trigger Device has disconnected and the Session ends unless it reconnects. */
     val gracePeriodRunning: StateFlow<Boolean> = gracePeriod.running
@@ -69,7 +72,7 @@ class HotspotAutomation(
      * test that waits for the phone to be locked.
      */
     val keepAwake: StateFlow<Boolean> =
-        combine(gracePeriod.running, retry.running, testTimer.running) { gracePeriod, retry, test ->
+        combine(gracePeriod.running, retry.running, tester.inProgress) { gracePeriod, retry, test ->
             gracePeriod || retry || test
         }.stateIn(scope, SharingStarted.Eagerly, false)
 
@@ -136,36 +139,17 @@ class HotspotAutomation(
     }
 
     /**
-     * Starts a test of switching the hotspot, after [TEST_DELAY]. It is not a Session and never
+     * Starts a test of switching the hotspot, after [HotspotTester.DELAY]. It is not a Session and never
      * creates an Owned Hotspot. Does nothing during a Session, while a prerequisite is missing, or
      * while a test is already waiting. Returns once the test is waiting; it then runs in the background.
      */
     suspend fun startTest() {
         restoration.join()
         mutex.withLock {
-            if (session != null || testTimer.running.value || prerequisites.missing().isNotEmpty()) return
-            mutableTest.value = HotspotTest.Waiting
-            testTimer.start(TEST_DELAY) { runTest() }
+            if (session != null || tester.inProgress.value || prerequisites.missing().isNotEmpty()) return
+            tester.start()
         }
     }
-
-    /** Holds the lock throughout, so that a Session waits until the original state is restored. */
-    private suspend fun runTest() {
-        mutableTest.value = HotspotTest.Running
-        val original = hotspot.isOn.first()
-        val switched = switchTo(!original)
-        // Does nothing if the hotspot is still in its original state.
-        val restored = switchTo(original)
-        mutableTest.value = HotspotTest.Finished(
-            when {
-                restored is SwitchResult.Failed -> TestResult.RestoreFailed(restored.reason)
-                switched is SwitchResult.Failed -> TestResult.SwitchFailed(switched.reason)
-                else -> TestResult.Passed
-            }
-        )
-    }
-
-    private suspend fun switchTo(on: Boolean) = if (on) hotspot.turnOn() else hotspot.turnOff()
 
     private suspend fun restoreSession() {
         enabled = deviceRepository.automationEnabled.first()
@@ -178,6 +162,7 @@ class HotspotAutomation(
             !enabled ||
             stored.triggerDeviceAddress != triggerDeviceAddress
         if (ended) {
+            history.record(stored, endedAt = clock.now())
             deviceRepository.saveSession(null)
             return
         }
@@ -212,7 +197,7 @@ class HotspotAutomation(
      */
     private suspend fun startSessionUnlessBlocked(address: String) {
         val missing = prerequisites.missing()
-        if (missing.isEmpty()) startSession(address) else notify { prerequisitesMissing(missing) }
+        if (missing.isEmpty()) startSession(address) else reporter.reportMissing(missing)
     }
 
     private suspend fun startSession(address: String) {
@@ -220,13 +205,26 @@ class HotspotAutomation(
         retry.cancel()
         // The Session takes precedence over a test that has not begun. One that has begun already
         // holds the lock until it has restored the hotspot.
-        if (testTimer.running.value) {
-            testTimer.cancel()
-            mutableTest.value = HotspotTest.Finished(TestResult.Cancelled)
-        }
+        tester.cancelWaiting()
         mutableStatus.value = AutomationStatus.InSession
-        save(SessionRecord(clock.bootCount(), address, HotspotOwnership.NotOwned, disconnectedAt = null))
-        if (!hotspot.isOn.first()) takeOwnership()
+        val alreadyOn = hotspot.isOn.first()
+        save(
+            SessionRecord(
+                id = UUID.randomUUID(),
+                bootCount = clock.bootCount(),
+                triggerDeviceAddress = address,
+                ownership = HotspotOwnership.NotOwned,
+                disconnectedAt = null,
+                startedAt = clock.now(),
+                // Should the process die while it turns the hotspot on, nobody saw that work.
+                outcome = if (alreadyOn) {
+                    SessionOutcome.AlreadyOn
+                } else {
+                    SessionOutcome.TurningOnFailed(SwitchFailure.NoResponse)
+                }
+            )
+        )
+        if (!alreadyOn) takeOwnership()
     }
 
     /**
@@ -241,35 +239,53 @@ class HotspotAutomation(
         // Settings opens. The Automation then owns a hotspot it did not turn on and notifies about it.
         // The window is about a second, so telling the two apart in HotspotController is not worth it.
         val result = hotspot.turnOn()
-        if (result == SwitchResult.Switched) {
-            ownership = watch
-            updateOwnership(HotspotOwnership.Owned)
-            report(Toggle.TurnOn, result)
-        } else {
-            watch.cancel()
-            if (secondAttempt) {
-                report(Toggle.TurnOn, result)
-            } else {
-                retry.start(RETRY_DELAY) { if (!hotspot.isOn.first()) takeOwnership(secondAttempt = true) }
+        when (result) {
+            SwitchResult.Switched -> {
+                ownership = watch
+                updateSession { copy(ownership = HotspotOwnership.Owned, outcome = SessionOutcome.TurnedOn) }
+                reporter.report(Toggle.TurnOn, result)
+            }
+
+            is SwitchResult.Failed -> {
+                watch.cancel()
+                // Also after the first attempt, because the Session may end before the second one.
+                updateSession { copy(outcome = SessionOutcome.TurningOnFailed(result.reason)) }
+                if (secondAttempt) {
+                    reporter.report(Toggle.TurnOn, result)
+                } else {
+                    retry.start(RETRY_DELAY) {
+                        if (hotspot.isOn.first()) {
+                            updateSession { copy(outcome = SessionOutcome.AlreadyOn) }
+                        } else {
+                            takeOwnership(secondAttempt = true)
+                        }
+                    }
+                }
             }
         }
     }
 
     /**
      * Turns an Owned Hotspot off. Tries once more after [RETRY_DELAY] if the first attempt fails, unless
-     * someone else has switched the hotspot in the meantime. Reports an error after the second failure.
+     * someone else has switched the hotspot in the meantime. After the second failure, it reports an error
+     * and changes the Session with this [sessionId], which has ended and been recorded by then.
      */
-    private suspend fun turnOff(secondAttempt: Boolean = false) {
+    private suspend fun turnOff(sessionId: UUID, secondAttempt: Boolean = false) {
         val result = hotspot.turnOff()
         when {
             // Like turnOn, it may notify about a turn-off by someone else in the same moment.
-            result == SwitchResult.Switched || secondAttempt -> report(Toggle.TurnOff, result)
+            result == SwitchResult.Switched || secondAttempt -> {
+                if (result is SwitchResult.Failed) {
+                    history.changeOutcome(sessionId, SessionOutcome.TurningOffFailed(result.reason))
+                }
+                reporter.report(Toggle.TurnOff, result)
+            }
 
             else -> {
                 // A turn-off by someone else, even if followed by a turn-on, means the hotspot is
                 // no longer the one the Automation turned on.
                 val untouched = scope.launch(start = CoroutineStart.UNDISPATCHED) { hotspot.isOn.first { on -> !on } }
-                retry.start(RETRY_DELAY) { if (untouched.isActive) turnOff(secondAttempt = true) }
+                retry.start(RETRY_DELAY) { if (untouched.isActive) turnOff(sessionId, secondAttempt = true) }
                     .invokeOnCompletion { untouched.cancel() }
             }
         }
@@ -295,7 +311,7 @@ class HotspotAutomation(
             mutex.withLock {
                 if (ownership === watch) {
                     ownership = null
-                    updateOwnership(HotspotOwnership.Released)
+                    updateSession { copy(ownership = HotspotOwnership.Released) }
                 }
             }
         }
@@ -307,47 +323,28 @@ class HotspotAutomation(
 
     private fun gracePeriodOver(disconnectedAt: Duration) = clock.sinceBoot() - disconnectedAt >= GRACE_PERIOD
 
-    /** Turns an Owned Hotspot off. */
+    /** Turns an Owned Hotspot off, and adds the Session to the Session History. */
     private suspend fun endSession() {
+        val ended = session ?: return
+        val endedAt = clock.now()
         retry.cancel()
         ownership?.let { watch ->
             if (watch.isActive) {
                 watch.cancel()
-                turnOff()
+                turnOff(ended.id)
             }
         }
         ownership = null
         gracePeriod.cancel()
+        history.record(ended, endedAt)
         save(null)
         mutableStatus.value = idleStatus()
     }
 
-    /**
-     * Notifies about the outcome of [toggle]. A failure is kept as the last one until a toggle works
-     * again, also if the user has turned notifications off. Then its notification goes as well.
-     */
-    private suspend fun report(toggle: Toggle, result: SwitchResult) {
-        val failure = (result as? SwitchResult.Failed)?.reason
-        // Also with notifications turned off: a notification from before would otherwise stay.
-        if (failure == null && deviceRepository.lastFailedToggle.first() != null) notifier.dismissFailure()
-        deviceRepository.saveLastFailedToggle(failure?.let { FailedToggle(toggle, it) })
-        notify {
-            when (toggle) {
-                Toggle.TurnOn -> if (failure == null) hotspotTurnedOn() else turningOnFailed(failure)
-                Toggle.TurnOff -> if (failure == null) hotspotTurnedOff() else turningOffFailed(failure)
-            }
-        }
-    }
-
-    /** Only if the user has not turned notifications off. */
-    private suspend fun notify(send: Notifier.() -> Unit) {
-        if (deviceRepository.notificationsEnabled.first()) notifier.send()
-    }
-
     private fun idleStatus() = if (enabled) AutomationStatus.NoSession else AutomationStatus.Paused
 
-    private suspend fun updateOwnership(ownership: HotspotOwnership) {
-        session?.let { save(it.copy(ownership = ownership)) }
+    private suspend fun updateSession(change: SessionRecord.() -> SessionRecord) {
+        session?.let { save(it.change()) }
     }
 
     private suspend fun save(session: SessionRecord?) {
@@ -360,8 +357,5 @@ class HotspotAutomation(
 
         /** How long to wait before trying a failed turn-on or turn-off once more. */
         val RETRY_DELAY = 5.seconds
-
-        /** How long a test waits before it switches the hotspot, so that the phone can be locked. */
-        val TEST_DELAY = 10.seconds
     }
 }

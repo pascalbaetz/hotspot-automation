@@ -1,8 +1,11 @@
 <resources>
     <string name="app_name" translatable="false">Hotspot Automation</string>
+    <string name="tab_start">Start</string>
+    <string name="tab_reminders">Reminders</string>
+    <string name="tab_settings">Settings</string>
     <string name="trigger_device_title">Trigger Device</string>
     <string name="trigger_device_none">None chosen</string>
-    <string name="trigger_device_explanation">The hotspot follows this device\'s Bluetooth connection.</string>
+    <string name="trigger_device_explanation">The hotspot and your Reminders follow this device\'s Bluetooth connection.</string>
     <string name="trigger_device_choose">Choose Trigger Device</string>
     <string name="search">Search</string>
     <string name="no_matching_devices">No matching device</string>
@@ -35,8 +38,8 @@
     <string name="notification_channel_hotspot">Hotspot turned on or off</string>
     <string name="notification_hotspot_on">Hotspot turned on</string>
     <string name="notification_hotspot_off">Hotspot turned off</string>
-    <string name="notifications_title">Notifications</string>
-    <string name="notifications_explanation">A silent notification tells you when the app has turned the hotspot on or off. If that fails even at the second attempt, a noticeable notification alerts you.</string>
+    <string name="notifications_title">Hotspot notifications</string>
+    <string name="notifications_explanation">This switch only covers the hotspot. A silent notification tells you when the app has turned the hotspot on or off. If that fails even at the second attempt, a noticeable notification alerts you.</string>
     <string name="notifications_blocked">Android blocks the app\'s notifications. The Automation still works, but it cannot tell you what it has done.</string>
     <string name="notifications_allow">Allow notifications</string>
     <string name="notifications_open_settings">Open notification settings</string>
@@ -76,4 +79,76 @@
     <string name="switch_failure_accessibility_service">The accessibility service was not running.</string>
     <string name="switch_failure_tile_not_found">The hotspot tile is not among the active Quick Settings tiles. Open Quick Settings, tap the pencil and drag Hotspot to the active tiles.</string>
     <string name="switch_failure_no_response">The hotspot did not switch in time.</string>
+    <string name="last_session_title">Last Session</string>
+    <string name="last_session_none">None yet</string>
+    <!-- The day, and the times at which the Session started and ended -->
+    <string name="last_session_time" translatable="false">%1$s, %2$s – %3$s</string>
+    <string name="session_history_title">Session History</string>
+    <string name="session_history_open">Open Session History</string>
+    <string name="session_history_empty">No Sessions yet. Each one appears here once it has ended.</string>
+    <string name="session_times" translatable="false">%1$s – %2$s</string>
+    <string name="session_history_no_match">No Session matches the filter.</string>
+    <string name="session_filter_all">All</string>
+    <string name="session_filter_failed">Failed</string>
+    <string name="session_filter_all_devices">All devices</string>
+    <string name="session_history_clear">Clear history</string>
+    <string name="session_history_clear_title">Clear Session History?</string>
+    <string name="session_history_clear_text">This removes all Sessions, including those the filter hides. It cannot be undone. Your Trigger Devices are kept.</string>
+    <string name="cancel">Cancel</string>
+    <string name="session_turned_on">Hotspot turned on</string>
+    <string name="session_already_on">Hotspot was already on</string>
+    <string name="session_turning_on_failed">Hotspot could not be turned on</string>
+    <string name="session_turning_off_failed">Hotspot could not be turned off</string>
+    <string name="back">Back</string>
+    <string name="reminders_empty" formatted="false">No Reminders yet. Write down what has to be done once a week, month or year, such as charging the car to 100%, and mark it as done here. The app reminds you towards the end. When the next week, month or year begins, it is open again.</string>
+    <string name="reminder_add">Add Reminder</string>
+    <string name="reminder_edit">Edit Reminder</string>
+    <string name="reminder_delete">Delete Reminder</string>
+    <string name="reminder_name">Name</string>
+    <string name="reminder_period">Has to be done once per</string>
+    <string name="period_week">Week</string>
+    <string name="period_month">Month</string>
+    <string name="period_year">Year</string>
+    <string name="reminder_once_a_week">Once a week</string>
+    <string name="reminder_once_a_month">Once a month</string>
+    <string name="reminder_once_a_year">Once a year</string>
+    <string name="reminder_last_done">Last done: %1$s</string>
+    <string name="reminder_never_done">Never done</string>
+    <string name="reminder_mark_as_done">Mark “%1$s” as done</string>
+    <string name="save">Save</string>
+    <!-- What a screen reader says for a tab with a red dot -->
+    <string name="tab_due">%1$s, due now</string>
+    <string name="reminder_moment">Moment</string>
+    <string name="moment_getting_in">Getting in</string>
+    <string name="moment_getting_out">Getting out</string>
+    <string name="reminder_getting_in_explanation">When the Trigger Device connects. On the last day at about %1$s, if you have not been reminded that day.</string>
+    <string name="reminder_getting_out_explanation">When the Trigger Device has been disconnected for 30 seconds. On the last day at about %1$s, if you have not been reminded that day.</string>
+    <!-- Followed by the number and one of the units below -->
+    <string name="reminder_window">Remind me in the last</string>
+    <string name="reminder_window_range">Up to %1$d, for all of it</string>
+    <plurals name="reminder_window_week">
+        <item quantity="one">day of the week</item>
+        <item quantity="other">days of the week</item>
+    </plurals>
+    <plurals name="reminder_window_month">
+        <item quantity="one">day of the month</item>
+        <item quantity="other">days of the month</item>
+    </plurals>
+    <plurals name="reminder_window_year">
+        <item quantity="one">day of the year</item>
+        <item quantity="other">days of the year</item>
+    </plurals>
+    <string name="reminder_time">Time of day</string>
+    <string name="reminder_time_about">At about %1$s</string>
+    <string name="ok">OK</string>
+    <string name="reminder_enabled">Notify about “%1$s”</string>
+    <string name="reminders_blocked">Android blocks the app\'s notifications, so it cannot remind you.</string>
+    <string name="reminders_channel_blocked">Notifications about Reminders are turned off in Android\'s settings, so the app cannot remind you.</string>
+    <string name="reminders_connection_unnoticed">The app cannot notice when you get in or out. Reminders for that only notify you on the last day.</string>
+    <string name="reminders_no_trigger_device">No Trigger Device is chosen. Getting in and out means that it connects and disconnects.</string>
+    <string name="notification_channel_reminders">Reminders</string>
+    <string name="notification_reminder_week">Still to be done this week</string>
+    <string name="notification_reminder_month">Still to be done this month</string>
+    <string name="notification_reminder_year">Still to be done this year</string>
+    <string name="notification_reminder_done">Done</string>
 </resources>
