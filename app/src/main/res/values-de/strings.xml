@@ -180,4 +180,5 @@
         <item quantity="other">In diesen %1$d Jahren noch zu erledigen</item>
     </plurals>
     <string name="notification_reminder_done">Erledigt</string>
+    <string name="app_version">Version %1$s</string>
 </resources>
